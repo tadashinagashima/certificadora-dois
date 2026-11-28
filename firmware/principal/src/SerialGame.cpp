@@ -210,14 +210,14 @@ std::string SerialGame::status() const {
       " frames=" + std::to_string(attempt.frameCount) + " reliable=" + std::to_string(attempt.reliable()) +
       " overflow=" + std::to_string(attempt.historyOverflow) + " interrupted=" + std::to_string(attempt.inputInterrupted) + "\n";
   output += "FEN " + app_.game().position().fen() + "\n";
-  output += "OCC official=" + hex(app_.game().position().occupancy()) + " observed=" + hex(attempt.currentOccupancy) +
-      " available=" + std::to_string(attempt.readingAvailable) + "\n";
+  output += "OCC official=" + hex(app_.game().position().occupancy()) + " observed=" + hex(app_.sensorOccupancy()) +
+      " available=" + std::to_string(app_.readingAvailable()) + "\n";
   output += std::string("ENDING ") + name(app_.game().ending().reason) + " result=" + name(app_.game().ending().result) + "\n";
   output += "CLAIMS repetition=" + std::to_string(position.threefoldRepetitionClaim) +
       " fifty=" + std::to_string(position.fiftyMoveClaim) + "\n";
   const auto lights = app_.indicators(now_);
   output += "IO settled=" + std::to_string(app_.settled(now_)) + " green=" + std::to_string(lights.green) +
-      " red=" + std::to_string(lights.red) + " blue=" + std::to_string(lights.blue) +
+      " red=" + std::to_string(lights.red) + " yellow=" + std::to_string(lights.yellow) +
       " saved=" + std::to_string(app_.saved()) + " check=" + std::to_string(position.inCheck) +
       " last=" + (app_.record().lastSan().empty() ? "-" : app_.record().lastSan()) + "\n";
   if (app_.game().state() == GameState::AwaitingCapture) {

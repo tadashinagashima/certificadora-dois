@@ -2,7 +2,6 @@
 
 #include <GameRecord.h>
 #include "Tutorial.h"
-#include <array>
 #include "../../board_config.h"
 
 namespace principal {
@@ -16,6 +15,7 @@ class BoardApp {
   bool start(const chessboard::ChessAdapter& initial = chessboard::ChessAdapter{},
              const Tutorial* lesson = nullptr);
   void sample(chessboard::Occupancy raw, std::uint32_t now);
+  void restartSampling();
   void inputLost();
   chessboard::ConfirmationStatus confirm(std::uint32_t now);
   bool promote(chessboard::Promotion piece);
@@ -54,8 +54,7 @@ class BoardApp {
   chessboard::GameRecord record_;
   chessboard::RecordStatus fault_ = chessboard::RecordStatus::Ok;
   chessboard::Occupancy raw_ = 0, filtered_ = 0;
-  std::array<std::uint32_t, 64> changed_{}, filteredSince_{};
-  bool haveRaw_ = false, haveStable_ = false, allDebounced_ = false, gestureReady_ = false;
+  bool haveRaw_ = false, haveStable_ = false;
   std::uint32_t lastSample_ = 0, positionSince_ = 0, lastMoveAt_ = 0;
   chessboard::Move lastMove_{};
   chessboard::Piece lastVictim_ = chessboard::Piece::Empty;

@@ -3,24 +3,19 @@
 namespace chessboard {
 namespace {
 
-bool readHistory(const AttemptSnapshot& attempt, std::size_t clarificationFrame,
-                 Occupancy& landed, Occupancy& clarified) {
+bool readHistory(const AttemptSnapshot& attempt, std::size_t evidenceFrom, Occupancy& landed) {
   if (!attempt.reliable() || attempt.frameCount > attempt.frames.size()) return false;
   Occupancy occupied = attempt.initialOccupancy;
   const Occupancy origins = occupied & ~attempt.currentOccupancy;
-  Occupancy liftedSincePrompt = 0;
   for (std::size_t i = 0; i < attempt.frameCount; ++i) {
     const auto& frame = attempt.frames[i];
     if ((frame.removed & frame.added) || (frame.removed & ~occupied) ||
         (frame.added & occupied) || !(frame.removed | frame.added)) return false;
     occupied = (occupied & ~frame.removed) | frame.added;
-    if (frame.removed & origins) landed = clarified = 0;
-    if (i >= clarificationFrame) liftedSincePrompt |= frame.removed;
-    if (!(occupied & origins)) {
-      landed |= frame.added;
-      clarified |= frame.added & liftedSincePrompt;
-    }
-    liftedSincePrompt &= ~frame.added;
+    if (i < evidenceFrom) continue;
+    // Lifting the mover again or leaving a temporary square starts a new path.
+    if (frame.removed & (origins | ~attempt.initialOccupancy)) landed = 0;
+    if (!(occupied & origins)) landed |= frame.added;
   }
   return occupied == attempt.currentOccupancy;
 }
@@ -47,9 +42,9 @@ Occupancy endpoint(const ChessAdapter& position, Occupancy initial, const Move& 
 
 InterpretationResult interpretMove(const AttemptSnapshot& attempt,
                                    const ChessAdapter& position,
-                                   Promotion selection, std::size_t clarificationFrame) {
-  Occupancy landed = 0, clarified = 0;
-  if (!readHistory(attempt, clarificationFrame, landed, clarified)) return {InterpretationStatus::UnreliableInput, {}};
+                                   Promotion selection, std::size_t evidenceFrom, Occupancy briefLandings) {
+  Occupancy landed = 0;
+  if (!readHistory(attempt, evidenceFrom, landed)) return {InterpretationStatus::UnreliableInput, {}};
   if (attempt.initialOccupancy != position.occupancy()) {
     return {InterpretationStatus::PositionMismatch, {}};
   }
@@ -85,9 +80,9 @@ InterpretationResult interpretMove(const AttemptSnapshot& attempt,
   if (targets & attempt.initialOccupancy) {
     // The final occupancy of a normal capture only identifies the origin.
     // Require a debounced landing on exactly one legal occupied target.
-    const Occupancy fresh = targets & clarified;
-    const Occupancy witnessed = fresh ? fresh : targets & landed;
-    if (!witnessed || (witnessed & (witnessed - 1)))
+    const Occupancy witnessed = targets & landed;
+    const Occupancy plausible = targets & (landed | briefLandings);
+    if (!witnessed || (plausible & (plausible - 1)))
       return {InterpretationStatus::Ambiguous, {}, targets};
     targets = witnessed;
   }

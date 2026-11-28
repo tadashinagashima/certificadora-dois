@@ -2,6 +2,147 @@
               (title_block (title "Interface de partida") (date "2026-11-28") (rev "C") (company "UTFPR - Engenharia de Computação")
                 (comment 1 "Tabuleiro de Xadrez Sensorial"))
               (lib_symbols
+(symbol "Sensory:Speaker"
+		(pin_names
+			(offset 0)
+			(hide yes)
+		)
+		(exclude_from_sim no)
+		(in_bom yes)
+		(on_board yes)
+		(in_pos_files yes)
+		(duplicate_pin_numbers_are_jumpers no)
+		(property "Reference" "LS"
+			(at 1.27 5.715 0)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(justify right)
+			)
+		)
+		(property "Value" "Speaker"
+			(at 1.27 3.81 0)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(justify right)
+			)
+		)
+		(property "Footprint" ""
+			(at 0 -5.08 0)
+			(show_name no)
+			(do_not_autoplace no)
+			(hide yes)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Datasheet" ""
+			(at -0.254 -1.27 0)
+			(show_name no)
+			(do_not_autoplace no)
+			(hide yes)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Description" "Speaker"
+			(at 0 0 0)
+			(show_name no)
+			(do_not_autoplace no)
+			(hide yes)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "ki_keywords" "speaker sound"
+			(at 0 0 0)
+			(show_name no)
+			(do_not_autoplace no)
+			(hide yes)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(symbol "Speaker_0_0"
+			(rectangle
+				(start -2.54 1.27)
+				(end 1.016 -3.81)
+				(stroke
+					(width 0.254)
+					(type default)
+				)
+				(fill
+					(type none)
+				)
+			)
+			(polyline
+				(pts
+					(xy 1.016 1.27) (xy 3.556 3.81) (xy 3.556 -6.35) (xy 1.016 -3.81)
+				)
+				(stroke
+					(width 0.254)
+					(type default)
+				)
+				(fill
+					(type none)
+				)
+			)
+		)
+		(symbol "Speaker_1_1"
+			(pin input line
+				(at -5.08 0 0)
+				(length 2.54)
+				(name "1"
+					(effects
+						(font
+							(size 1.27 1.27)
+						)
+					)
+				)
+				(number "1"
+					(effects
+						(font
+							(size 1.27 1.27)
+						)
+					)
+				)
+			)
+			(pin input line
+				(at -5.08 -2.54 0)
+				(length 2.54)
+				(name "2"
+					(effects
+						(font
+							(size 1.27 1.27)
+						)
+					)
+				)
+				(number "2"
+					(effects
+						(font
+							(size 1.27 1.27)
+						)
+					)
+				)
+			)
+		)
+		(embedded_fonts no)
+	)
 
 (symbol "Sensory:C"
 		(pin_numbers
@@ -523,19 +664,19 @@
               (property "Value" "1k" (at 58.42 206.502 90) (effects (font (size 1.27 1.27))))
               (property "Footprint" "" (at 58.42 213.36 0) (effects (font (size 1 1)) (hide yes)))
               (property "Assembly_note" "" (at 58.42 213.36 0) (effects (font (size 1 1)) (hide yes)))
-              (instances (project "tabuleiro-sensorial" (path "/46e77f82-f508-5314-b208-a58521003af0/453235dc-5653-5b38-90fc-65ce6d2d925d" (reference "R8") (unit 1))))) (wire (pts (xy 54.61 213.36) (xy 46.99 213.36)) (stroke (width 0) (type default)) (uuid 4ec2c8f9-79b9-59c1-9f43-1c3c60651d4a)) (global_label "LED_RED" (shape bidirectional) (at 46.99 213.36 0) (effects (font (size 1.27 1.27)) (justify right)) (uuid 6d738943-d64f-521f-8a01-ccd346de3d5b)) (wire (pts (xy 62.23 213.36) (xy 69.85 213.36)) (stroke (width 0) (type default)) (uuid 8fbf4955-7a31-54e6-bf6d-c3de7eea0b6e)) (global_label "LED_1_A" (shape bidirectional) (at 69.85 213.36 180) (effects (font (size 1.27 1.27)) (justify left)) (uuid 1aef9e74-bbe5-5482-aa85-ccf740d4d7ad)) (symbol (lib_id "Sensory:LED") (at 116.84 213.36 0) (unit 1) (in_bom yes) (on_board yes) (dnp no) (uuid ce5c4a39-478e-5d67-9541-78a13823a123)
+              (instances (project "tabuleiro-sensorial" (path "/46e77f82-f508-5314-b208-a58521003af0/453235dc-5653-5b38-90fc-65ce6d2d925d" (reference "R8") (unit 1))))) (wire (pts (xy 54.61 213.36) (xy 46.99 213.36)) (stroke (width 0) (type default)) (uuid 4ec2c8f9-79b9-59c1-9f43-1c3c60651d4a)) (global_label "LED_YELLOW" (shape bidirectional) (at 46.99 213.36 0) (effects (font (size 1.27 1.27)) (justify right)) (uuid 6d738943-d64f-521f-8a01-ccd346de3d5b)) (wire (pts (xy 62.23 213.36) (xy 69.85 213.36)) (stroke (width 0) (type default)) (uuid 8fbf4955-7a31-54e6-bf6d-c3de7eea0b6e)) (global_label "LED_1_A" (shape bidirectional) (at 69.85 213.36 180) (effects (font (size 1.27 1.27)) (justify left)) (uuid 1aef9e74-bbe5-5482-aa85-ccf740d4d7ad)) (symbol (lib_id "Sensory:LED") (at 116.84 213.36 0) (unit 1) (in_bom yes) (on_board yes) (dnp no) (uuid ce5c4a39-478e-5d67-9541-78a13823a123)
               (property "Reference" "D66" (at 116.84 203.2 0) (effects (font (size 1.27 1.27))))
-              (property "Value" "VERMELHO" (at 116.84 206.502 0) (effects (font (size 1.27 1.27))))
+              (property "Value" "AMARELO" (at 116.84 206.502 0) (effects (font (size 1.27 1.27))))
               (property "Footprint" "" (at 116.84 213.36 0) (effects (font (size 1 1)) (hide yes)))
               (property "Assembly_note" "" (at 116.84 213.36 0) (effects (font (size 1 1)) (hide yes)))
               (instances (project "tabuleiro-sensorial" (path "/46e77f82-f508-5314-b208-a58521003af0/453235dc-5653-5b38-90fc-65ce6d2d925d" (reference "D66") (unit 1))))) (wire (pts (xy 113.03 213.36) (xy 105.41 213.36)) (stroke (width 0) (type default)) (uuid 232adf31-49d2-5925-b40b-43b87dc7d2de)) (global_label "GND" (shape bidirectional) (at 105.41 213.36 0) (effects (font (size 1.27 1.27)) (justify right)) (uuid 369307d6-6c4b-5d36-ae7f-ab1f5807b9c7)) (wire (pts (xy 120.65 213.36) (xy 128.27 213.36)) (stroke (width 0) (type default)) (uuid cc99708b-00ee-594f-a0a7-caa8321e39ea)) (global_label "LED_1_A" (shape bidirectional) (at 128.27 213.36 180) (effects (font (size 1.27 1.27)) (justify left)) (uuid 0b501a04-e6b3-57f7-bf9f-b365a3e169dc)) (symbol (lib_id "Sensory:R") (at 58.42 254 90) (unit 1) (in_bom yes) (on_board yes) (dnp no) (uuid e5b30458-474a-415b-831a-6e3c029174d9)
               (property "Reference" "R9" (at 58.42 243.84 90) (effects (font (size 1.27 1.27))))
-              (property "Value" "680" (at 58.42 247.142 90) (effects (font (size 1.27 1.27))))
+              (property "Value" "1k" (at 58.42 247.142 90) (effects (font (size 1.27 1.27))))
               (property "Footprint" "" (at 58.42 254 0) (effects (font (size 1 1)) (hide yes)))
               (property "Assembly_note" "" (at 58.42 254 0) (effects (font (size 1 1)) (hide yes)))
-              (instances (project "tabuleiro-sensorial" (path "/46e77f82-f508-5314-b208-a58521003af0/453235dc-5653-5b38-90fc-65ce6d2d925d" (reference "R9") (unit 1))))) (wire (pts (xy 54.61 254) (xy 46.99 254)) (stroke (width 0) (type default)) (uuid 107a33f4-9ce7-4b2c-bb90-b1c01a72fd43)) (global_label "LED_BLUE" (shape bidirectional) (at 46.99 254 0) (effects (font (size 1.27 1.27)) (justify right)) (uuid f76ab99e-c300-47f1-8298-1380085afed7)) (wire (pts (xy 62.23 254) (xy 69.85 254)) (stroke (width 0) (type default)) (uuid 1987f7f3-d617-41b4-9df0-fbe9ba224925)) (global_label "LED_2_A" (shape bidirectional) (at 69.85 254 180) (effects (font (size 1.27 1.27)) (justify left)) (uuid d0909d8e-2760-4982-afd3-b5b5e1c46479)) (symbol (lib_id "Sensory:LED") (at 116.84 254 0) (unit 1) (in_bom yes) (on_board yes) (dnp no) (uuid 45241f1f-155e-4477-bd67-4a3386cfc7ae)
+              (instances (project "tabuleiro-sensorial" (path "/46e77f82-f508-5314-b208-a58521003af0/453235dc-5653-5b38-90fc-65ce6d2d925d" (reference "R9") (unit 1))))) (wire (pts (xy 54.61 254) (xy 46.99 254)) (stroke (width 0) (type default)) (uuid 107a33f4-9ce7-4b2c-bb90-b1c01a72fd43)) (global_label "LED_RED" (shape bidirectional) (at 46.99 254 0) (effects (font (size 1.27 1.27)) (justify right)) (uuid f76ab99e-c300-47f1-8298-1380085afed7)) (wire (pts (xy 62.23 254) (xy 69.85 254)) (stroke (width 0) (type default)) (uuid 1987f7f3-d617-41b4-9df0-fbe9ba224925)) (global_label "LED_2_A" (shape bidirectional) (at 69.85 254 180) (effects (font (size 1.27 1.27)) (justify left)) (uuid d0909d8e-2760-4982-afd3-b5b5e1c46479)) (symbol (lib_id "Sensory:LED") (at 116.84 254 0) (unit 1) (in_bom yes) (on_board yes) (dnp no) (uuid 45241f1f-155e-4477-bd67-4a3386cfc7ae)
               (property "Reference" "D67" (at 116.84 243.84 0) (effects (font (size 1.27 1.27))))
-              (property "Value" "AZUL" (at 116.84 247.142 0) (effects (font (size 1.27 1.27))))
+              (property "Value" "VERMELHO" (at 116.84 247.142 0) (effects (font (size 1.27 1.27))))
               (property "Footprint" "" (at 116.84 254 0) (effects (font (size 1 1)) (hide yes)))
               (property "Assembly_note" "" (at 116.84 254 0) (effects (font (size 1 1)) (hide yes)))
               (instances (project "tabuleiro-sensorial" (path "/46e77f82-f508-5314-b208-a58521003af0/453235dc-5653-5b38-90fc-65ce6d2d925d" (reference "D67") (unit 1))))) (wire (pts (xy 113.03 254) (xy 105.41 254)) (stroke (width 0) (type default)) (uuid ce6dbf8c-61b4-448c-94e7-cfd481fe9a21)) (global_label "GND" (shape bidirectional) (at 105.41 254 0) (effects (font (size 1.27 1.27)) (justify right)) (uuid 57d3d090-67c6-4fa8-9ecb-0dc4827a8654)) (wire (pts (xy 120.65 254) (xy 128.27 254)) (stroke (width 0) (type default)) (uuid 614404db-3999-4770-af9b-eb068cc7e794)) (global_label "LED_2_A" (shape bidirectional) (at 128.27 254 180) (effects (font (size 1.27 1.27)) (justify left)) (uuid 24f15ce7-1041-4353-aaa2-8438c70e7632))  (text "OLEDs SSD1315 / Wire1" (at 20.32 40.64 0) (effects (font (size 2.0 2.0)) (justify left top)) (uuid 36cd7325-36c8-51ef-b304-fd6e00087a7a)) (symbol (lib_id "Sensory:OLED_optional") (at 76.2 55.88 0) (unit 1) (in_bom yes) (on_board yes) (dnp no) (uuid a19662bc-2f23-54b7-a6b5-aed5ca3e0d08)
@@ -549,4 +690,19 @@
               (property "Value" "OLED direito 0x3C" (at 289.560 51.562 0) (effects (font (size 1.27 1.27))))
               (property "Footprint" "" (at 248.920 55.88 0) (effects (font (size 1 1)) (hide yes)))
               (property "Assembly_note" "128x64, 3,3 V. Pull-ups de 4,7 kΩ em SDA e SCL integrados ao módulo." (at 248.920 55.88 0) (effects (font (size 1 1)) (hide yes)))
-              (instances (project "tabuleiro-sensorial" (path "/46e77f82-f508-5314-b208-a58521003af0/453235dc-5653-5b38-90fc-65ce6d2d925d" (reference "J3") (unit 1))))) (wire (pts (xy 233.680 48.26) (xy 226.060 48.26)) (stroke (width 0) (type default)) (uuid c4b03df1-bf17-4107-9d8b-f7c82ba50b0a)) (global_label "GND" (shape bidirectional) (at 226.060 48.26 0) (effects (font (size 1.27 1.27)) (justify right)) (uuid 91ee4c52-9601-499d-bdb4-691b4d3a72e0)) (wire (pts (xy 233.680 53.34) (xy 226.060 53.34)) (stroke (width 0) (type default)) (uuid b66e9771-21de-4eae-bd17-ce197d76107f)) (global_label "3V3_IO" (shape bidirectional) (at 226.060 53.34 0) (effects (font (size 1.27 1.27)) (justify right)) (uuid 882d939b-0e49-4213-90fd-6e27d98cd981)) (wire (pts (xy 233.680 58.42) (xy 226.060 58.42)) (stroke (width 0) (type default)) (uuid d6abfbbd-fd6d-496f-9d07-78acb6202a7e)) (global_label "OLED_SCL" (shape bidirectional) (at 226.060 58.42 0) (effects (font (size 1.27 1.27)) (justify right)) (uuid 337b2368-0b92-4960-8657-8971bf8f715f)) (wire (pts (xy 233.680 63.5) (xy 226.060 63.5)) (stroke (width 0) (type default)) (uuid cf7a0f55-14b2-44a8-8e54-08efe3d7dbcb)) (global_label "OLED_SDA" (shape bidirectional) (at 226.060 63.5 0) (effects (font (size 1.27 1.27)) (justify right)) (uuid 338ee20b-c251-4090-9bc7-99ba4b2a9c2a)) (text "Esquerda J2 = 0x3D (0x7A)      Direita J3 = 0x3C (0x78)\nWire1: SDA = GPIO32/L6, SCL = GPIO33/L7. Conferir a serigrafia antes de ligar.\nCada módulo inclui 4,7 kΩ a 3V3 em SDA e SCL. Equivalente por linha: 2,35 kΩ." (at 20.32 81.28 0) (effects (font (size 1.6 1.6)) (justify left top)) (uuid d1b0da72-779b-521f-9f08-47f845251cc1)) (embedded_fonts no))
+              (instances (project "tabuleiro-sensorial" (path "/46e77f82-f508-5314-b208-a58521003af0/453235dc-5653-5b38-90fc-65ce6d2d925d" (reference "J3") (unit 1))))) (wire (pts (xy 233.680 48.26) (xy 226.060 48.26)) (stroke (width 0) (type default)) (uuid c4b03df1-bf17-4107-9d8b-f7c82ba50b0a)) (global_label "GND" (shape bidirectional) (at 226.060 48.26 0) (effects (font (size 1.27 1.27)) (justify right)) (uuid 91ee4c52-9601-499d-bdb4-691b4d3a72e0)) (wire (pts (xy 233.680 53.34) (xy 226.060 53.34)) (stroke (width 0) (type default)) (uuid b66e9771-21de-4eae-bd17-ce197d76107f)) (global_label "3V3_IO" (shape bidirectional) (at 226.060 53.34 0) (effects (font (size 1.27 1.27)) (justify right)) (uuid 882d939b-0e49-4213-90fd-6e27d98cd981)) (wire (pts (xy 233.680 58.42) (xy 226.060 58.42)) (stroke (width 0) (type default)) (uuid d6abfbbd-fd6d-496f-9d07-78acb6202a7e)) (global_label "OLED_SCL" (shape bidirectional) (at 226.060 58.42 0) (effects (font (size 1.27 1.27)) (justify right)) (uuid 337b2368-0b92-4960-8657-8971bf8f715f)) (wire (pts (xy 233.680 63.5) (xy 226.060 63.5)) (stroke (width 0) (type default)) (uuid cf7a0f55-14b2-44a8-8e54-08efe3d7dbcb)) (global_label "OLED_SDA" (shape bidirectional) (at 226.060 63.5 0) (effects (font (size 1.27 1.27)) (justify right)) (uuid 338ee20b-c251-4090-9bc7-99ba4b2a9c2a)) (text "Esquerda J2 = 0x3D (0x7A)      Direita J3 = 0x3C (0x78)\nWire1: SDA = GPIO32/L6, SCL = GPIO33/L7. Conferir a serigrafia antes de ligar.\nCada módulo inclui 4,7 kΩ a 3V3 em SDA e SCL. Equivalente por linha: 2,35 kΩ." (at 20.32 81.28 0) (effects (font (size 1.6 1.6)) (justify left top)) (uuid d1b0da72-779b-521f-9f08-47f845251cc1))
+(text "SOM DE JOGO · PWM" (at 205.74 152.4 0) (effects (font (size 2 2)) (justify left top)) (uuid 54f4c8b0-b180-45ab-be13-099792076975))
+(symbol (lib_id "Sensory:R") (at 241.3 172.72 90) (unit 1) (in_bom yes) (on_board yes) (dnp no) (uuid b3b050d3-28b8-40e2-aa3c-bfdabdbb3e60)
+    (property "Reference" "R10" (at 241.3 162.56 90) (effects (font (size 1.27 1.27))))
+    (property "Value" "330" (at 241.3 165.10 90) (effects (font (size 1.27 1.27))))
+    (instances (project "tabuleiro-sensorial" (path "/46e77f82-f508-5314-b208-a58521003af0/453235dc-5653-5b38-90fc-65ce6d2d925d" (reference "R10") (unit 1)))))
+(symbol (lib_id "Sensory:Speaker") (at 269.24 172.72 0) (unit 1) (in_bom yes) (on_board yes) (dnp no) (uuid 095cbbd9-7127-4cb1-9685-e1a815d8bbb0)
+    (property "Reference" "LS1" (at 269.24 162.56 0) (effects (font (size 1.27 1.27))))
+    (property "Value" "Headset 32,6 Ω" (at 269.24 165.10 0) (effects (font (size 1.27 1.27))))
+    (instances (project "tabuleiro-sensorial" (path "/46e77f82-f508-5314-b208-a58521003af0/453235dc-5653-5b38-90fc-65ce6d2d925d" (reference "LS1") (unit 1)))))
+(wire (pts (xy 237.49 172.72) (xy 229.87 172.72)) (stroke (width 0) (type default)) (uuid c2494428-78d6-461e-ae59-f2f3ad6a9b4c))
+(global_label "SPEAKER_PWM" (shape bidirectional) (at 229.87 172.72 0) (effects (font (size 1.27 1.27)) (justify right)) (uuid d0ac63b5-8db5-4b1b-a510-c737fe2fb9b7))
+(wire (pts (xy 245.11 172.72) (xy 264.16 172.72)) (stroke (width 0) (type default)) (uuid c34a9a48-b18c-4b23-b6bb-56d0de58a852))
+(wire (pts (xy 264.16 175.26) (xy 256.54 175.26)) (stroke (width 0) (type default)) (uuid 8c97534d-d7bf-4f79-90cd-6718fc7199e0))
+(global_label "GND" (shape bidirectional) (at 256.54 175.26 0) (effects (font (size 1.27 1.27)) (justify right)) (uuid 56d06223-5c20-48b1-8c71-8b10b9986a22))
+(embedded_fonts no))

@@ -59,6 +59,11 @@ std::string BoardApp::suggestedCoordinates() const {
   return text;
 }
 
+void BoardApp::restartSampling() {
+  haveRaw_ = haveStable_ = false;
+  requalifying_ = true;
+}
+
 void BoardApp::inputLost() {
   if (game_.state() != GameState::AwaitingPosition && game_.state() != GameState::Finished)
     issue_ = ConfirmationStatus::UnreliableInput;
@@ -67,43 +72,22 @@ void BoardApp::inputLost() {
 }
 
 void BoardApp::sample(Occupancy raw, std::uint32_t now) {
-  if (haveRaw_ && now - lastSample_ > board::MAX_SAMPLE_GAP_MS) {
-    haveRaw_ = haveStable_ = false;
-    requalifying_ = true;
-  }
+  if (haveRaw_ && now - lastSample_ > board::MAX_SAMPLE_GAP_MS) restartSampling();
   lastSample_ = now;
   if (!haveRaw_) {
     raw_ = filtered_ = raw;
-    changed_.fill(now);
-    filteredSince_.fill(now);
     positionSince_ = now;
     haveRaw_ = true;
     return;
   }
   const auto officialMask = game_.position().occupancy();
   const auto previous = filtered_;
-  bool originsReady = true;
-  allDebounced_ = true;
-  for (Square i = 0; i < 64; ++i) {
-    const Occupancy bit = Occupancy{1} << i;
-    if ((raw ^ raw_) & bit) changed_[i] = now;
-    if (now - changed_[i] >= board::REED_DEBOUNCE_MS)
-      filtered_ = (filtered_ & ~bit) | (raw & bit);
-    else allDebounced_ = false;
-    if ((filtered_ ^ previous) & bit) filteredSince_[i] = now;
-    if ((officialMask & ~filtered_ & bit) && now - filteredSince_[i] < board::ORIGIN_VACANT_MS) {
-      const bool white = game_.position().pieceAt(i) <= Piece::WhiteKing;
-      if (white == (game_.position().sideToMove() == Color::White)) originsReady = false;
-    }
-  }
-  if (filtered_ != previous) {
-    positionSince_ = now;
-    if (game_.state() != GameState::AwaitingPosition) issue_ = ConfirmationStatus::NoMove;
-  }
-  // Qualify in parallel on every scan, including before the player presses Enter.
-  gestureReady_ = originsReady && now - positionSince_ >= board::POSITION_STABLE_MS;
+  // Bits seen identically on two consecutive complete scans qualify independently.
+  filtered_ ^= (filtered_ ^ raw) & ~(raw_ ^ raw);
+  const Occupancy brief = officialMask & previous & filtered_ & ~raw_ & raw;
   raw_ = raw;
-  if (!haveStable_ && !allDebounced_) return;
+  if (filtered_ != previous) positionSince_ = now;
+  if (!haveStable_ && raw != filtered_) return;
   haveStable_ = true;
   const bool official = filtered_ == officialMask;
   // A partially debounced frame cannot release the restoration gate.
@@ -111,22 +95,26 @@ void BoardApp::sample(Occupancy raw, std::uint32_t now) {
   if (requalifying_) {
     game_.resumeObservation(filtered_, now);
     requalifying_ = false;
-  } else game_.observe(filtered_, now);
-  if (official && game_.state() == GameState::Tracking && settled(now)) {
+  } else game_.observe(filtered_, now, brief);
+  if (official && (game_.state() == GameState::Tracking || game_.state() == GameState::AwaitingCapture) && settled(now)) {
     game_.clearAttempt();
     issue_ = ConfirmationStatus::NoMove;
   }
 }
 
 bool BoardApp::settled(std::uint32_t now) const {
-  return haveStable_ && allDebounced_ && gestureReady_ && now - lastSample_ <= board::MAX_SAMPLE_GAP_MS;
+  return haveStable_ && raw_ == filtered_ && now - positionSince_ >= board::POSITION_STABLE_MS &&
+         now - lastSample_ <= board::MAX_SAMPLE_GAP_MS;
 }
 
 ConfirmationStatus BoardApp::confirm(std::uint32_t now) {
   if (fault_ != RecordStatus::Ok) return ConfirmationStatus::ApplyFailed;
   if (game_.state() == GameState::Finished) return ConfirmationStatus::GameFinished;
-  if (!settled(now))
-    return haveRaw_ ? ConfirmationStatus::Settling : ConfirmationStatus::UnreliableInput;
+  if (!settled(now)) {
+    const auto status = haveRaw_ ? ConfirmationStatus::Settling : ConfirmationStatus::UnreliableInput;
+    if (game_.state() == GameState::Tracking) issue_ = status;
+    return status;
+  }
   // Publish only after both position and PGN accept; preserve repetition history.
   GameController next = game_;
   const auto* expected = suggestion_.from == kInvalidSquare ? nullptr : &suggestion_;
@@ -180,9 +168,9 @@ Indicators BoardApp::indicators(std::uint32_t now) const {
     out.red = true;
   else if (state == GameState::Finished) {
     out.green = saved_;
-    out.blue = !saved_;
+    out.yellow = !saved_;
   } else if (state == GameState::AwaitingPromotion || state == GameState::AwaitingCapture ||
-             incomplete() || !settled(now)) out.blue = true;
+             incomplete() || !settled(now)) out.yellow = true;
   else out.green = true;
   return out;
 }

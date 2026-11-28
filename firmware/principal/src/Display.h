@@ -6,6 +6,7 @@ namespace display {
 void begin();
 bool setFrequency(std::uint32_t hz);
 std::uint32_t busFrequency();
+std::uint32_t completedFrames();
 bool rightOnline();
 bool leftOnline();
 uint8_t rightError();

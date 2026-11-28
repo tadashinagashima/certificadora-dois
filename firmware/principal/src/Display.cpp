@@ -2,6 +2,7 @@
 #include "ArcadeDisplay.h"
 #include <Wire.h>
 #include <cstring>
+#include <algorithm>
 
 namespace principal {
 namespace display {
@@ -23,6 +24,7 @@ Panel left{{}, board::OLED_LEFT_ADDRESS};
 Panel right{{}, board::OLED_RIGHT_ADDRESS};
 uint32_t frequency = board::OLED_HZ, busAttempt = 0, frameAt = 0;
 bool busReady = false;
+uint32_t frames = 0;
 
 uint8_t transfer(u8x8_t* device, uint8_t msg, uint8_t size, void* data) {
   Panel& panel = device == &left.device ? left : right;
@@ -70,8 +72,8 @@ bool pending(const Panel& panel) { return panel.online && panel.offset < frameBy
 
 void flushChunk(Panel& panel) {
   while (pending(panel)) {
-    const unsigned chunkBytes = frequency == 100000 ? 32 : 64;
     const unsigned offset = panel.offset;
+    const unsigned chunkBytes = std::min(frequency == 100000 ? 32u : 64u, 128 - offset % 128);
     panel.offset += chunkBytes;
     auto* src = &panel.target.pages[offset / 128][offset % 128];
     auto* dst = &panel.sent.pages[offset / 128][offset % 128];
@@ -110,11 +112,12 @@ void begin() { openBus(); }
 
 bool setFrequency(uint32_t hz) {
   if (hz != 100000 && hz != 400000) return false;
-  if (busReady) Wire1.end();
+  if (busReady && !Wire1.setClock(hz)) return false;
   frequency = hz;
-  return openBus();
+  return busReady || openBus();
 }
 
+uint32_t completedFrames() { return frames; }
 uint32_t busFrequency() { return frequency; }
 bool rightOnline() { return right.online; }
 bool leftOnline() { return left.online; }
@@ -146,6 +149,7 @@ void update(const BoardApp& app, uint32_t now) {
     else if (pending(right)) flushChunk(right);
     leftTurn = !leftTurn;
   } while ((pending(left) || pending(right)) && micros() - start < 2400);
+  if ((left.online || right.online) && !pending(left) && !pending(right)) ++frames;
 }
 } // namespace display
 } // namespace principal

@@ -22,11 +22,11 @@ $env:PYTHONIOENCODING = 'utf-8'
 & $python -m serial.tools.list_ports -v
 ```
 
-Em sessões seguintes, redefinir as variáveis sem recriar o ambiente. A primeira compilação baixa o toolchain/core. Substituir COM7 pela porta encontrada; upload substitui o programa da placa:
+Em sessões seguintes, redefinir as variáveis sem recriar o ambiente. A primeira compilação baixa o toolchain/core. Substituir COM9 pela porta encontrada; upload substitui o programa da placa:
 
 ```powershell
-& $python -m platformio run --project-dir firmware/principal --environment esp32 --target upload --upload-port COM7
-& $python firmware/terminal.py --port COM7
+& $python -m platformio run --project-dir firmware/principal --environment esp32 --target upload --upload-port COM9
+& $python firmware/terminal.py --port COM9
 ```
 
 Feche outros monitores que ocupem a porta. O ambiente PlatformIO já contém pySerial. Para rodar o terminal em outro ambiente Python, instale `python -m pip install pyserial==3.5`. A aplicação física preserva a pilha de 32 KiB do `loopTask` e o watchdog.
@@ -44,7 +44,7 @@ Monte a posição desenhada com A1 embaixo à esquerda. R, D, T, B, C e P repres
 | **Corrija na mesa** | Ajuste a peça onde ela estiver e confirme novamente. Em máquina ou tutorial, execute o destino indicado. |
 | **Complete o movimento** | Termine o gesto que começou e pressione Enter. |
 | **A leitura ainda oscila** | Centralize as peças, aguarde a estabilização e confirme novamente. |
-| **Confira a captura** | Erga a peça que capturou, deixe a casa livre por um instante e recoloque-a no mesmo destino. Pressione Enter. O terminal marca os destinos possíveis. Você também pode corrigir a origem ou o destino e confirmar a nova configuração. |
+| **Confira a captura** | Erga a peça que capturou, deixe a casa livre por um instante e recoloque-a no mesmo destino. Pressione Enter. Os OLEDs indicam o gesto e destacam os destinos possíveis no mapa. Você também pode corrigir a origem ou o destino e confirmar a nova configuração. |
 | **Reponha a posição** | Após perda de leitura, refaça a última posição aceita, inclusive a peça capturada. O terminal mostra as divergências. Aguarde o verde antes de tentar outro lance. |
 
 | Comando no terminal | Efeito |
@@ -58,8 +58,8 @@ Monte a posição desenhada com A1 embaixo à esquerda. R, D, T, B, C e P repres
 | `new` | Inicia outra partida e descarta a posição ativa. |
 | `finish` / `resign white` / `resign black` | Encerra com `*` ou registra abandono e oferece o PGN ao computador. |
 | `pasta CAMINHO` / `save` | Corrige o destino local e repete a gravação pendente. O arquivo pendente deve ser salvo antes de trocar de sessão. |
-| `oled 100` / `oled 400` | Na placa, seleciona a frequência de Wire1 em kHz e reinicializa os OLEDs. O boot começa em 100 kHz. |
-| `metrics` | Na placa, consulta heap e folga de pilha em bytes. |
+| `oled 100` / `oled 400` | Na placa, seleciona a frequência de Wire1 em kHz. O boot começa em 100 kHz. |
+| `metrics` | Na placa, consulta memória, varreduras completas e falhas, mudanças brutas, maior intervalo entre duas leituras completas, pares de buffers enviados e estado do PWM. |
 | `?` / `sair` | Mostra a ajuda ou fecha a conexão. |
 
 A máquina escolhe um lance com `ChessEvaluation::GenLegalMoveListSorted` da THC. Execute a origem entre colchetes e o destino entre parênteses, incluindo a retirada da peça adversária se houver captura. Se a sugestão incluir promoção, use a peça anunciada. Enter confirma a resposta física. A lição de promoção pede também a escolha explícita da peça.
@@ -94,10 +94,11 @@ No simulador, demonstre o esclarecimento com `new ambiguous`, `sync`, `lift a1` 
 
 ## Da leitura à confirmação
 
-- **Aquisição.** Wire lê o MCP23017 a 100 kHz, uma coluna por vez, com 300 µs de acomodação. Uma varredura completa é agendada a cada 25 ms. O debounce de 25 ms é individual por casa.
-- **Gesto.** O firmware cronometra continuamente a vacância das casas de origem e a estabilidade do quadro filtrado. Ambas exigem 500 ms. Arrastar por uma casa intermediária reinicia o relógio do quadro quando a ocupação filtrada muda. Um rebote que o filtro suprimiu preserva o tempo acumulado. Enter aguarda a próxima leitura e, se necessário, o restante da janela, com um limite de espera de 575 ms verificado a cada varredura. Se a oscilação persistir, o jogador pode ajustar e confirmar de novo.
-- **Captura.** A vítima pode sair antes ou depois da peça que captura. A THC fornece todos os lances legais. Se a ocupação final comporta uma captura comum, é preciso observar um pouso filtrado em um único destino legal com a origem livre. A retirada intermediária da vítima pode durar menos de 500 ms. Uma só varredura bruta é insuficiente. Se faltarem evidências ou houver dois destinos plausíveis, o jogador pode levantar e recolocar a peça no destino. A nova observação esclarece o gesto. A sugestão da máquina ou do tutorial também precisa coincidir com o lance executado.
-- **Recuperação.** O próximo Enter reavalia toda a mesa a partir da posição oficial. Isso permite corrigir deslocamento, sobreposição e destino sem refazer o lance inteiro. Se mudar de captura para um lance comum, devolva também a vítima à sua casa. Reeds indicam ocupação e cabe ao jogador conferir a identidade das peças. Após mais de 100 ms sem amostra, o filtro reinicia a contagem e descarta evidência que atravessou a lacuna. Se as 64 transições do histórico forem esgotadas, o controle reavalia o ponto de chegada. Uma falha comunicada pelo MCP descarta o quadro e exige 500 ms com a ocupação oficial reposta. O firmware tenta reinicializar o expansor a cada segundo.
+- **Aquisição.** Wire lê o MCP23017 a 100 kHz, com 300 µs de acomodação por coluna. A varredura é agendada a cada 25 ms. Dois quadros completos consecutivos com o mesmo nível em uma casa qualificam a transição dessa casa. Um contato oscilante não atrasa a atualização dos vizinhos.
+- **Gesto.** A estabilidade de 500 ms é contada desde a última mudança filtrada. Como toda saída da origem altera esse quadro, um único relógio cobre o gesto. Enter verifica a próxima leitura e aproveita a estabilidade já acumulada. Uma divergência entre leitura bruta e filtrada mantém a confirmação pendente. Se continuar oscilando por 575 ms, centralize e confirme novamente.
+- **Captura.** A vítima pode sair primeiro. O pouso precisa ocorrer com a origem livre em um único destino legal. Uma vacância de uma só varredura fica como indício: se ela competir com um pouso qualificado em outra casa legal, os OLEDs pedem para erguer e recolocar a peça no destino. Um indício isolado nunca escolhe a casa. Ao sair de uma casa intermediária, o interpretador descarta os pousos do trajeto anterior. Depois de uma rejeição, somente os pousos seguintes ao Enter podem decidir uma captura. A orientação permanece nos OLEDs durante o esclarecimento.
+- **Recuperação.** O próximo Enter reavalia toda a mesa a partir da posição oficial. Isso permite corrigir deslocamento, sobreposição e destino sem refazer o lance inteiro. Se mudar de captura para um lance comum, devolva também a vítima à sua casa. Reeds indicam ocupação e cabe ao jogador conferir a identidade das peças. Após mais de 100 ms sem amostra, o filtro reinicia a contagem e descarta evidência que atravessou a lacuna. Se as 64 transições do histórico forem esgotadas, o controle reavalia o ponto de chegada. Uma falha do MCP descarta o quadro inteiro e suspende a confirmação. A próxima varredura tenta reinicializar o expansor uma vez. Se a leitura completa voltar em até 100 ms desde o último quadro válido, o controle reavalia a chegada, com evidência de captura zerada. Se a tentativa falhar ou o intervalo exceder 100 ms, a mesa precisa reencontrar a ocupação oficial estável. Durante a indisponibilidade, a placa tenta o MCP a cada segundo.
+- **Som e LEDs.** Verde acompanha a prontidão, amarelo a espera e vermelho a correção. Um lance comum produz dois tons ascendentes, uma captura produz quatro notas, o pedido de conferência repete uma nota e o erro desce de frequência. Xeque e encerramento têm motivos próprios. O LEDC sustenta a nota enquanto o laço varre a matriz e envia blocos aos OLEDs. Pausas e fim da sequência têm duty zero.
 - **OLEDs.** Dois buffers do mesmo instante permanecem fixos até o fim do envio. O driver intercala blocos de até 32 bytes a 100 kHz ou 64 bytes a 400 kHz, envia diferenças e atualiza o cache após ACK. Cada transação tem timeout de 12 ms. Um painel que volta a responder é reinicializado e recebe as oito páginas antes de acender. A sondagem ocorre a cada três segundos. `tecnico` mostra frequência, endereço e estado. O renderizador agenda até 25 quadros por segundo e termina o envio do par antes de compor outro.
 
 ## Registro e protocolo
@@ -115,8 +116,8 @@ Requer Arduino CLI e core `esp32:esp32@3.3.12`; usa Wire do core. Instalar o cor
 ```powershell
 arduino-cli core install esp32:esp32@3.3.12 --additional-urls https://espressif.github.io/arduino-esp32/package_esp32_index.json
 arduino-cli compile --fqbn esp32:esp32:esp32 --warnings all --build-path firmware/diagnostico/build firmware/diagnostico
-arduino-cli upload --fqbn esp32:esp32:esp32 --port COM7 --build-path firmware/diagnostico/build firmware/diagnostico
-arduino-cli monitor --port COM7 --config baudrate=115200
+arduino-cli upload --fqbn esp32:esp32:esp32 --port COM9 --build-path firmware/diagnostico/build firmware/diagnostico
+arduino-cli monitor --port COM9 --config baudrate=115200
 ```
 
 | Comando | Efeito |
@@ -125,7 +126,7 @@ arduino-cli monitor --port COM7 --config baudrate=115200
 | `r` | Reinicializa e verifica MCP23017. |
 | `v` | Alterna COL_a LOW estática para medição; suspende varredura. |
 | `o` | Consulta 0x3C e 0x3D e informa ACK ou ausência de resposta em cada endereço. |
-| `t` / `?` | Acende os três LEDs por aproximadamente 120 ms / ajuda. |
+| `t` / `?` | Em três etapas de 600 ms, combina verde com o som de lance, amarelo com o de conferência e vermelho com o de correção. A varredura continua. `?` mostra a ajuda. |
 
 O diagnóstico usa o [mesmo driver MCP23017 da aplicação](../firmware/BoardHardware.h) e exibe leituras brutas. Em falha, o driver descarta o quadro e mantém o MCP em RESET. Use `r` para retomar. Para testar texto no OLED, grave a aplicação principal.
 

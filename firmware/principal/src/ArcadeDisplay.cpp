@@ -67,7 +67,7 @@ struct Stage {
   Frame& left;
   Frame& right;
   void pixel(int x, int y) {
-    if (y < 12 || y > 48) return;
+    if (y < 0 || y > 48) return;
     if (x < 128) left.dot(x, y); else right.dot(x - 128, y);
   }
   void piece(int x, int y, const uint16_t* shape) {
@@ -160,13 +160,20 @@ void replay(Frame& left, Frame& right, const BoardApp& app, unsigned age) {
   const bool ep = app.lastEnPassant();
   const bool capture = app.lastVictim() != Piece::Empty;
   const auto* shape = silhouette(moved);
-  header(left, castle ? (move.to % 8 == 2 ? "ROQUE LONGO" : "ROQUE CURTO") :
-               ep ? "EN PASSANT" : promo ? "PROMOCAO" : capture ? "CAPTURA" : "ORIGEM");
-  header(right, "DESTINO");
   Stage stage{left,right};
+  // The horizon stays fixed while sleepers and lights pass at two depths.
   for (int x = 0; x < 256; ++x) {
-    if ((x + age/25) % 16 < 5) stage.pixel(x, 48);
-    if ((x + age/45) % 52 == 0) stage.pixel(x, 18 + x % 15);
+    if ((x + age/18) % 22 < 8) stage.pixel(x, 46);
+    if ((x + age/46) % 37 < 2) stage.pixel(x, 8 + ((x + int(age/46))/37 % 3)*3);
+  }
+  const int portal = castle && move.to % 8 == 2 ? 48 : 200;
+  const int opening = slide(age, 0, 650, 4, 17);
+  for (int y = 3; y < 44; ++y) {
+    const int curve = std::abs(23-y) / 3;
+    if ((y + age/55) % 12 < 8) {
+      stage.pixel(portal-opening+curve, y);
+      stage.pixel(portal+opening-curve, y);
+    }
   }
   if (castle) {
     // The king crosses the rook, which slides back to the king's inside.
@@ -196,6 +203,9 @@ void replay(Frame& left, Frame& right, const BoardApp& app, unsigned age) {
       else stage.burst(victim + 12, 32, (x + 12 - victim)*6 + (age > 890 ? age - 890 : 0));
     }
   }
+  const char* event = castle ? (move.to % 8 == 2 ? "ROQUE LONGO" : "ROQUE CURTO") :
+                      ep ? "EN PASSANT" : promo ? "PROMOCAO" : capture ? "CAPTURA" : "";
+  if (*event) left.text(event, 3, 0);
   left.center(coordinate(move.from).c_str(), 49, 2);
   right.center(coordinate(move.to).c_str(), 49, 2);
 }
@@ -217,6 +227,32 @@ void boardMap(Frame& f, Occupancy occupied, Occupancy focus, unsigned now) {
       for (int n=0; n<5; ++n) { f.dot(x+n,y); f.dot(x+n,y+4); f.dot(x,y+n); f.dot(x+4,y+n); }
     }
   }
+}
+
+// The shadow stays on the square; the chevron follows the hand direction.
+void gesture(Frame& f, Piece piece, bool lower, unsigned now) {
+  const int t = int(now % 1400);
+  const int travel = slide(t, 180, 620, 0, 17);
+  const int height = lower ? 17 - travel : travel;
+  sprite(f, 46, 22 - height, silhouette(piece), 2);
+  for (int x = 35; x < 83; ++x) {
+    const int edge = std::abs(x - 59) / 8;
+    f.dot(x, 46 - edge);
+    f.dot(x, 48 + edge);
+    if (std::abs(x-59) < 12-height/2) f.dot(x, 46);
+  }
+  const int tip = lower ? 37 : 9;
+  for (int i = 0; i < 16; ++i) f.dot(92, tip + (lower ? -i : i));
+  for (int i = 0; i < 7; ++i) {
+    f.dot(92-i, tip + (lower ? -i : i));
+    f.dot(92+i, tip + (lower ? -i : i));
+  }
+}
+
+Square firstIndex(Occupancy mask) {
+  for (Square i = 0; i < 64; ++i)
+    if (mask & (Occupancy{1} << i)) return i;
+  return kInvalidSquare;
 }
 
 void border(Frame& panel, unsigned phase) {
@@ -244,51 +280,58 @@ void render(Frame& left, Frame& right, const BoardApp& app, std::uint32_t now) {
   if (game.state() == GameState::AwaitingPosition) {
     const auto reason = app.issue();
     const bool restore = reason != ConfirmationStatus::NoMove;
-    const char* title = lesson ? lesson->title : "PREPARACAO";
-    if (restore) {
-      title = reason == ConfirmationStatus::UnreliableInput ? "LEITURA PERDIDA" : "POSICAO OFICIAL";
-      border(left, now / 50);
-    }
-    header(left, title);
-    left.center(restore ? "REPONHA" : "MONTE", 21, 2);
-    left.center(restore ? "Posicao anterior" : "Veja mapa no PC", 53);
-    char count[16];
-    std::snprintf(count, sizeof(count), "%u / %u", unsigned(std::bitset<64>(observed & expected).count()),
-                  unsigned(std::bitset<64>(expected).count()));
-    header(right, "MAPA DA MESA");
-    boardMap(right, observed & expected, observed ^ expected, now);
-    right.text(count, 55, 17);
     const auto extra = observed & ~expected;
-    const auto square = firstSquare(extra ? extra : expected & ~observed);
-    right.text(extra ? "RETIRE" : "OCUPE", 60, 31);
-    right.text(square.c_str(), 65, 43, 2);
+    const auto missing = expected & ~observed;
+    const Square focus = firstIndex(extra ? extra : missing);
+    if (focus < 64) {
+      gesture(left, game.position().pieceAt(focus), !extra, now);
+      left.center(extra ? "RETIRE" : "COLOQUE", 55);
+      right.text(coordinate(focus).c_str(), 69, 25, 2);
+    } else {
+      left.center("AGUARDE", 22, 2);
+    }
+    header(right, restore ? "REPONHA A MESA" : lesson ? lesson->title : "MONTAGEM");
+    boardMap(right, observed, extra | missing, now);
+    char count[16];
+    std::snprintf(count, sizeof(count), "%u/%u", unsigned(std::bitset<64>(observed & expected).count()),
+                  unsigned(std::bitset<64>(expected).count()));
+    right.text(count, 61, 52);
     return;
   }
-  if (game.state() == GameState::AwaitingCapture) {
-    header(left, "CONFIRA CAPTURA");
-    const Occupancy lifted = expected & ~observed;
-    Square from = 0;
-    while (from < 64 && !(lifted & (Occupancy{1} << from))) ++from;
-    if (from < 64) sprite(left, 52, 23 - int(now/80 % 8), silhouette(game.position().pieceAt(from)));
-    left.center("Erga e recoloque", 54);
+  if (game.state() == GameState::AwaitingCapture && !(observed & ~expected)) {
     const auto targets = game.captureTargets();
-    header(right, "PECA NO DESTINO");
-    boardMap(right, observed, targets, now);
-    const auto others = targets & (targets - 1);
-    std::string hint = firstSquare(targets);
+    const auto raised = targets & ~observed;
+    const auto source = firstIndex(expected & ~observed & ~targets);
+    const auto landed = game.captureLandings();
+    const auto piece = source < 64 ? game.position().pieceAt(source) : Piece::Empty;
+    if (!raised && landed) sprite(left, 46, 12, silhouette(piece), 3);
+    else gesture(left, piece, raised != 0, now);
+    left.center(raised ? "RECOLOQUE" : landed ? "CONFIRME" : "ERGA NO DESTINO", 54);
+    header(right, "CONFIRA CAPTURA");
+    const auto options = raised ? raised : landed ? landed : targets;
+    boardMap(right, observed, options, now);
+    const auto others = options & (options - 1);
+    auto hint = firstSquare(options);
     if (others) hint += (others & (others - 1)) ? " ..." : " " + firstSquare(others);
-    right.text(hint.c_str(), 61, 23, others ? 1 : 2);
-    right.text("ENTER", 60, 48);
+    right.text(hint.c_str(), 58, 23, others ? 1 : 2);
+    right.text("ENTER", 63, 50);
     return;
   }
-  if (app.issue() == ConfirmationStatus::NoLegalMatch || app.issue() == ConfirmationStatus::UnexpectedMove) {
-    header(left, app.issue() == ConfirmationStatus::NoLegalMatch ? "LANCE ILEGAL" : "LANCE DIFERENTE");
-    left.center("CORRIJA", 22, 2);
-    left.center("A vez continua", 53);
-    header(right, "MESA");
-    boardMap(right, observed, observed ^ expected, now);
-    right.text("AJUSTE", 65, 23);
-    right.text("ENTER", 65, 42);
+  const auto issue = app.issue();
+  if (issue == ConfirmationStatus::NoLegalMatch || issue == ConfirmationStatus::UnexpectedMove ||
+      issue == ConfirmationStatus::Incomplete || issue == ConfirmationStatus::Settling) {
+    const auto extra = observed & ~expected;
+    const auto missing = expected & ~observed;
+    const auto from = firstIndex(missing);
+    const auto target = app.suggestedMove().to;
+    const auto focus = target < 64 ? coordinate(target) : firstSquare(extra ? extra : missing);
+    gesture(left, from < 64 ? game.position().pieceAt(from) : Piece::Empty, !extra, now);
+    left.center(issue == ConfirmationStatus::Settling ? "CENTRALIZE" :
+                issue == ConfirmationStatus::Incomplete ? (app.step() ? app.step()->cue : "COMPLETE O LANCE") : "AJUSTE A PECA", 55);
+    header(right, target < 64 ? "DESTINO PEDIDO" : "CASAS ALTERADAS");
+    boardMap(right, observed, (extra | missing) | (target < 64 ? Occupancy{1} << target : 0), now);
+    right.text(focus.c_str(), 67, 24, 2);
+    right.text("ENTER", 63, 49);
     return;
   }
   if (ply && observed == expected && game.state() != GameState::AwaitingPromotion) {

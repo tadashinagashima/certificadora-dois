@@ -40,6 +40,7 @@ class MoveTracker {
   void markInputInterrupted();
 
   AttemptSnapshot snapshot() const;
+  Occupancy currentOccupancy() const { return attempt_.currentOccupancy; }
 
   // Start another attempt at the last observed occupancy.
   // A missing reading remains unavailable until observe receives a valid one.

@@ -30,11 +30,12 @@ class GameController {
   explicit GameController(const ChessAdapter& initial);
 
   void reset();
-  void observe(Occupancy occupancy, std::uint32_t timestampMs);
+  void observe(Occupancy occupancy, std::uint32_t timestampMs, Occupancy briefLandings = 0);
   void markInputInterrupted();
   void resumeObservation(Occupancy occupancy, std::uint32_t now);
   Occupancy captureTargets() const { return captureTargets_; }
-  void clearAttempt() { tracker_.discardAttempt(); clarificationFrame_ = kHistoryCapacity; }
+  Occupancy captureLandings() const { return captureLandings_; }
+  void clearAttempt();
   ConfirmationResult confirm(const Move* expected = nullptr, bool useSuggestedPromotion = false);
   bool selectPromotion(Promotion selection);
   bool resign(Color player);
@@ -57,8 +58,9 @@ class GameController {
   GameState state_ = GameState::AwaitingPosition;
   Promotion selection_ = Promotion::None;
   GameEnd ending_{};
-  std::size_t clarificationFrame_ = kHistoryCapacity;
-  Occupancy captureTargets_ = 0;
+  std::size_t evidenceFrom_ = 0;
+  Occupancy briefLandings_ = 0;
+  Occupancy captureTargets_ = 0, captureLandings_ = 0;
 };
 
 }  // namespace chessboard

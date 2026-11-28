@@ -3,7 +3,7 @@
 #include <stdint.h>
 
 namespace board {
-struct Indicators { bool green = false, red = false, blue = false; };
+struct Indicators { bool green = false, yellow = false, red = false; };
 
 constexpr uint8_t SDA_PIN = 21;
 constexpr uint8_t SCL_PIN = 22;
@@ -16,20 +16,18 @@ constexpr uint8_t OLED_RIGHT_ADDRESS = 0x3C;
 constexpr uint8_t OLED_LEFT_ADDRESS = 0x3D;
 constexpr uint32_t I2C_HZ = 100000;
 constexpr uint8_t LED_GREEN = 25;
-constexpr uint8_t LED_RED = 26;
-constexpr uint8_t LED_BLUE = 27;
+constexpr uint8_t LED_YELLOW = 26;
+constexpr uint8_t LED_RED = 27;
+constexpr uint8_t SPEAKER_PIN = 23;
 
 // Direct MCP row inputs with external 47k pull-ups to the DevKit 3V3 rail.
 // Initial delay; verify row levels and settling on the assembled matrix.
 constexpr uint16_t COLUMN_SETTLE_US = 300;
 constexpr uint32_t SCAN_INTERVAL_MS = 25;
-constexpr uint32_t REED_DEBOUNCE_MS = 25;
-constexpr uint32_t ORIGIN_VACANT_MS = 500;
 constexpr uint32_t POSITION_STABLE_MS = 500;
 constexpr uint32_t MAX_SAMPLE_GAP_MS = 100;
 
-constexpr uint32_t CONFIRM_WAIT_MS = (ORIGIN_VACANT_MS > POSITION_STABLE_MS ? ORIGIN_VACANT_MS : POSITION_STABLE_MS)
-                                    + REED_DEBOUNCE_MS + 2 * SCAN_INTERVAL_MS;
+constexpr uint32_t CONFIRM_WAIT_MS = POSITION_STABLE_MS + 3 * SCAN_INTERVAL_MS;
 
 // MCP bit 0..7 = GPA0..7; bit 8..15 = GPB0..7.
 // Datasheet revision D: GPA7/GPB7 may not be used to sense inputs.

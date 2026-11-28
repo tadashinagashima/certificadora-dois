@@ -37,7 +37,7 @@ HELP = """Comandos de partida
   resign white|black  Registra abandono das brancas ou pretas e salva.
   status / pgn      Consulta os sensores e a posição / exibe o registro.
   maquina / local    Máquina joga de pretas / dois jogadores. Mantém a posição.
-  oled 100|400      Seleciona a frequência em kHz e redesenha os dois OLEDs.
+  oled 100|400      Seleciona a frequência dos OLEDs em kHz.
   tecnico           Mostra o status bruto da placa, incluindo FEN e diagnóstico.
   save              Tenta novamente uma gravação pendente.
   pasta CAMINHO     Altera a pasta dos próximos PGNs.
@@ -159,9 +159,8 @@ def show_position(lines, notice=""):
             f"Último lance   {io['last']}", ""]
     if state == "AwaitingCapture":
         targets = sections.get("CAPTURE", "").upper().split()
-        rail += [colored("CONFIRA A CAPTURA", YELLOW), "Levante e recoloque a peça que capturou.",
-                 "Casas possíveis   " + " ".join(targets), "Pressione Enter após o pouso.",
-                 "Você também pode corrigir o lance diretamente."]
+        rail += [colored("CONFIRA A CAPTURA", YELLOW), "Erga e recoloque a peça no destino.",
+                 " ".join(targets) + "   ·   Enter confirma."]
     elif state == "Finished":
         reason, result = sections["ENDING"].split()
         endings = {"Manual": "Encerramento manual", "Checkmate": "Xeque-mate", "Stalemate": "Afogamento",
@@ -184,6 +183,8 @@ def show_position(lines, notice=""):
             rail.append("Digite promote R." if lesson else "Digite promote Q, R, B ou N.")
         else:
             rail.append(f"Seleção: {flags['promotion']}   ·   Enter confirma.")
+    elif "CORRECT" in sections:
+        rail += [colored("CORRIJA NA MESA", RED), move.replace(">", " → ") if move else "Ajuste a peça. Enter confirma."]
     elif move:
         heading = f"PASSO {int(flags['plies']) + 1} DE {lesson_info[1]}" if lesson else "RESPOSTA DA MÁQUINA"
         rail += [colored(heading, CYAN), colored(move.replace(">", " → "), YELLOW)]
@@ -192,8 +193,6 @@ def show_position(lines, notice=""):
         rail.append("Complete o gesto e pressione Enter.")
     else:
         rail += ["SUA JOGADA", "Mova as peças. Enter confirma."]
-    if "CORRECT" in sections:
-        rail += [colored("CORRIJA NA MESA", RED), "Ajuste as peças e pressione Enter."]
     if io["check"] == "1" and state != "Finished":
         rail.append(colored("XEQUE", YELLOW))
     wide = shutil.get_terminal_size().columns >= 76
@@ -230,7 +229,7 @@ def show_position(lines, notice=""):
         print(colored(notice, RED if restoring or notice.startswith("PGN pendente") else GREEN if notice.startswith(("Lance aceito", "PGN gravado")) else YELLOW))
     if flags["fault"] != "Ok":
         print(colored(f"Falha de registro: {flags['fault']}", RED))
-    if state != "Finished" and flags["interrupted"] == "1":
+    if state != "Finished" and not restoring and flags["interrupted"] == "1":
         print(colored("Leitura interrompida. Reponha a última posição aceita.", YELLOW))
     show_squares(sections["OCC"], setup=state == "AwaitingPosition")
     offline = [label for key, label in (("OLED", "direita · 0x3C"), ("OLED_TABULEIRO", "esquerda · 0x3D"))
@@ -438,7 +437,7 @@ def interact(writer, reader, args):
                 color = response_color(line)
                 if not interactive or line not in HINTS:
                     print(colored(line, color))
-                if line in HINTS:
+                if line in HINTS and not (interactive and line.startswith("CONFIRM ")):
                     print(colored(HINTS[line], color))
                 if not interactive and line.startswith("OCC ") and line.endswith("available=1"):
                     show_squares(line[4:])
@@ -528,7 +527,7 @@ def interact(writer, reader, args):
                                         "new", "mode", "tutorial", "promote", "finish", "resign", "save", "oled"):
                 # A failed save leaves the path/error visible until the operator retries.
                 if reply and not pending and not reply[0].startswith("ERROR"):
-                    note = HINTS.get(reply[0], "")
+                    note = "" if reply[0] in ("CONFIRM VerifyCapture", "CONFIRM NoLegalMatch", "CONFIRM UnexpectedMove") else HINTS.get(reply[0], "")
                     execute("status", save_offered=False, notice=note)
         else:
             print(colored("Digite um comando ASCII com até 96 caracteres. Use ajuda.", YELLOW))
@@ -543,7 +542,7 @@ def interact(writer, reader, args):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     source = parser.add_mutually_exclusive_group(required=True)
-    source.add_argument("--port", metavar="PORTA", help="porta USB, por exemplo COM7 ou /dev/ttyUSB0")
+    source.add_argument("--port", metavar="PORTA", help="porta USB, por exemplo COM9 ou /dev/ttyUSB0")
     source.add_argument("--sim", type=Path, metavar="EXECUTÁVEL", help="executável tabuleiro_sim")
     parser.add_argument("--destino", type=Path, default=Path("build/partidas"), help="pasta dos PGNs")
     args = parser.parse_args()

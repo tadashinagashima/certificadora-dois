@@ -1,7 +1,9 @@
 #include <Wire.h>
 #include "../BoardHardware.h"
+#include "../ArcadeSound.h"
 
 board::Hardware hardware;
+board::ArcadeSound sound;
 bool oledBusReady = false;
 bool haveSnapshot = false;
 bool indicatorTest = false;
@@ -13,7 +15,7 @@ uint64_t occupancy = 0;
 void reportFault() {
   measurementColumnHeld = false;
   haveSnapshot = false;
-  hardware.indicate({false, true, false});
+  hardware.indicate({false, false, true});
   Serial.printf("ERRO matriz: %s. MCP mantido em RESET; enviar r para tentar novamente.\n",
                 hardware.error());
 }
@@ -87,13 +89,14 @@ void toggleMeasurementColumn() {
 void printHelp() {
   Serial.println("DIAGNOSTICO, NAO E FIRMWARE DE XADREZ. Serial 115200 baud.");
   Serial.println("m=matriz; r=reset MCP; v=COL_a fixa/liberar para medicao; ?=ajuda");
-  Serial.println("o=consultar endereco OLED; t=LEDs verde, vermelho e azul 120ms");
+  Serial.println("o=consultar OLEDs; t=verde/agudo, amarelo/duplo, vermelho/grave");
   Serial.println("Transicoes da matriz sao brutas, sem debounce e sem historico persistente.");
 }
 
 void setup() {
   Serial.begin(115200);
   hardware.setup();
+  sound.begin();
   oledBusReady = Wire1.begin(board::OLED_SDA_PIN, board::OLED_SCL_PIN, board::OLED_HZ);
   Wire1.setTimeOut(12);
   printHelp();
@@ -101,11 +104,20 @@ void setup() {
 }
 
 void loop() {
-  if (indicatorTest && millis() - indicatorStart >= 120) {
-    indicatorTest = false;
-    hardware.indicate({false, !hardware.ready(), false});
+  sound.update(millis());
+  static unsigned phase = 3;
+  if (indicatorTest) {
+    const unsigned next = (millis() - indicatorStart) / 600;
+    if (next < 3 && next != phase) {
+      hardware.indicate({next == 0, next == 1, next == 2});
+      sound.play(next == 0 ? board::Cue::Move : next == 1 ? board::Cue::Prompt : board::Cue::Correct, millis());
+      phase = next;
+    }
   }
-  // Keep the indicator pulse bounded: do not run blocking I2C operations during it.
+  if (indicatorTest && millis() - indicatorStart >= 1800) {
+    indicatorTest = false;
+    hardware.indicate({false, false, !hardware.ready()});
+  }
   if (Serial.available() && !indicatorTest) {
     switch (Serial.read()) {
       case 'm': printBoard(); break;
@@ -122,12 +134,12 @@ void loop() {
       case 't':
         indicatorTest = true;
         indicatorStart = millis();
-        hardware.indicate({true, true, true});
+        phase = 3;
         break;
       case '?': printHelp(); break;
     }
   }
-  if (hardware.ready() && !measurementColumnHeld && !indicatorTest && millis() - lastScan >= board::SCAN_INTERVAL_MS) {
+  if (hardware.ready() && !measurementColumnHeld && millis() - lastScan >= board::SCAN_INTERVAL_MS) {
     lastScan = millis();
     uint64_t next = 0;
     if (hardware.scan(next)) reportSnapshot(next);

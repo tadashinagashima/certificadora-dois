@@ -10,11 +10,25 @@ void GameController::reset() {
   *this = GameController{};
 }
 
-void GameController::observe(Occupancy occupancy, std::uint32_t timestampMs) {
+void GameController::clearAttempt() {
+  tracker_.discardAttempt();
+  evidenceFrom_ = 0;
+  briefLandings_ = captureTargets_ = 0;
+  if (state_ == GameState::AwaitingCapture) state_ = GameState::Tracking;
+}
+
+void GameController::observe(Occupancy occupancy, std::uint32_t timestampMs, Occupancy briefLandings) {
   if (state_ == GameState::Finished) return;
 
-  if ((state_ == GameState::AwaitingPromotion || state_ == GameState::AwaitingCapture) &&
-      occupancy != tracker_.snapshot().currentOccupancy) {
+  const Occupancy previous = tracker_.currentOccupancy();
+  const Occupancy official = position_.occupancy();
+  if ((previous & ~occupancy & ~official) || occupancy == official) briefLandings_ = 0;
+  if (official & ~occupancy) briefLandings_ |= briefLandings;
+  if (state_ == GameState::AwaitingCapture)
+    captureLandings_ |= occupancy & ~previous & captureTargets_;
+  if (state_ == GameState::AwaitingPromotion && occupancy != previous) {
+    evidenceFrom_ = tracker_.snapshot().frameCount;
+    briefLandings_ = 0;
     captureTargets_ = 0;
     selection_ = Promotion::None;
     state_ = GameState::Tracking;
@@ -33,7 +47,8 @@ void GameController::observe(Occupancy occupancy, std::uint32_t timestampMs) {
 void GameController::resumeObservation(Occupancy occupancy, std::uint32_t now) {
   if (state_ != GameState::AwaitingPosition && state_ != GameState::Finished) {
     tracker_ = MoveTracker{};
-    clarificationFrame_ = kHistoryCapacity;
+    evidenceFrom_ = 0;
+    briefLandings_ = 0;
     tracker_.observe(position_.occupancy(), now);
     selection_ = Promotion::None;
     captureTargets_ = 0;
@@ -64,7 +79,7 @@ ConfirmationResult GameController::confirm(const Move* expected, bool useSuggest
     snapshot = tracker_.snapshot();
   }
   const auto piece = expected && selection_ == Promotion::None ? expected->promotion : selection_;
-  const auto interpretation = interpretMove(snapshot, position_, piece, clarificationFrame_);
+  const auto interpretation = interpretMove(snapshot, position_, piece, evidenceFrom_, briefLandings_);
   ConfirmationStatus failure = ConfirmationStatus::ApplyFailed;
   switch (interpretation.status) {
     case InterpretationStatus::Identified:
@@ -117,10 +132,14 @@ ConfirmationResult GameController::confirm(const Move* expected, bool useSuggest
       failure = ConfirmationStatus::NoLegalMatch;
       break;
     case InterpretationStatus::Incomplete:
+      evidenceFrom_ = snapshot.frameCount;
+      briefLandings_ = 0;
       return {ConfirmationStatus::Incomplete, {}};
     case InterpretationStatus::Ambiguous:
       if (interpretation.captureTargets) {
-        clarificationFrame_ = snapshot.frameCount;
+        evidenceFrom_ = snapshot.frameCount;
+        briefLandings_ = 0;
+        captureLandings_ = 0;
         captureTargets_ = interpretation.captureTargets;
         state_ = GameState::AwaitingCapture;
         return {ConfirmationStatus::VerifyCapture, {}};
@@ -135,7 +154,8 @@ ConfirmationResult GameController::confirm(const Move* expected, bool useSuggest
       break;
   }
 
-  captureTargets_ = 0;
+  evidenceFrom_ = snapshot.frameCount;
+  briefLandings_ = captureTargets_ = 0;
   selection_ = Promotion::None;
   state_ = (failure == ConfirmationStatus::UnreliableInput || failure == ConfirmationStatus::PositionMismatch ||
             failure == ConfirmationStatus::ApplyFailed) ? GameState::AwaitingPosition : GameState::Tracking;

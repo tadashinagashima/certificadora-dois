@@ -12,7 +12,7 @@ class Hardware {
   void setup() {
     digitalWrite(MCP_RESET_PIN, LOW);
     pinMode(MCP_RESET_PIN, OUTPUT_OPEN_DRAIN);
-    for (auto pin : {LED_GREEN, LED_RED, BUZZER}) {
+    for (auto pin : {LED_GREEN, LED_RED, LED_BLUE}) {
       digitalWrite(pin, LOW);
       pinMode(pin, OUTPUT);
     }
@@ -70,7 +70,7 @@ class Hardware {
   void indicate(Indicators lights) const {
     digitalWrite(LED_GREEN, lights.green ? HIGH : LOW);
     digitalWrite(LED_RED, lights.red ? HIGH : LOW);
-    digitalWrite(BUZZER, lights.buzzer ? HIGH : LOW);
+    digitalWrite(LED_BLUE, lights.blue ? HIGH : LOW);
   }
 
   bool ready() const { return error_ == nullptr; }

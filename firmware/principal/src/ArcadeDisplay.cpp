@@ -91,18 +91,78 @@ int slide(unsigned age, unsigned begin, unsigned duration, int from, int to) {
   return from + (to-from)*t/int(duration);
 }
 
+std::string coordinate(Square sq) {
+  return sq < 64 ? std::string{char('A' + sq % 8), board::squareRank(sq)} : std::string{};
+}
+
+std::string route(const Move& move) {
+  return move.from < 64 ? coordinate(move.from) + ">" + coordinate(move.to) : std::string{};
+}
+
+// A pulse searches across the bezel for the checked king. In mate the two
+// gates close around it, then the winner's crown rises on the opposite panel.
+void threat(Frame& left, Frame& right, const BoardApp& app, unsigned age, bool mate) {
+  const auto& game = app.game();
+  const bool whiteKing = game.position().sideToMove() == Color::White;
+  const auto royal = whiteKing ? Piece::WhiteKing : Piece::BlackKing;
+  Square square = 0;
+  while (square < 64 && game.position().pieceAt(square) != royal) ++square;
+  Stage stage{left, right};
+  header(left, mate ? "XEQUE-MATE" : "XEQUE");
+  header(right, whiteKing ? "REI BRANCO" : "REI PRETO");
+  stage.piece(180, 23, king);
+  right.center(coordinate(square).c_str(), 49, 2);
+  if (mate) {
+    const int west = slide(age, 80, 850, 8, 169);
+    const int east = slide(age, 80, 850, 246, 215);
+    for (int y = 14; y < 48; ++y) {
+      const int tooth = (y / 4) % 2 ? 3 : 0;
+      for (int w = 0; w < 3; ++w) {
+        stage.pixel(west + tooth - w, y);
+        stage.pixel(east - tooth + w, y);
+      }
+    }
+    for (int x = west; x <= east; x += 6) {
+      stage.pixel(x, 14);
+      stage.pixel(x, 47);
+    }
+    if (age >= 900) {
+      stage.burst(166, 31, age - 900);
+      stage.piece(49, slide(age, 900, 460, 37, 18), queen);
+    }
+    left.center(whiteKing ? "PRETAS VENCEM" : "BRANCAS VENCEM", 54);
+  } else {
+    // A narrow ripple travels the entire width without flashing the panel.
+    const int head = slide(age % 1050, 0, 820, 18, 178);
+    for (int x = 15; x < head; ++x) {
+      const int wave = 5 - std::abs((x + int(age / 22)) % 20 - 10);
+      if (x > head - 60 || x % 5 == 0) stage.pixel(x, 31 + wave);
+    }
+    for (int n = -7; n <= 7; ++n) stage.pixel(head - std::abs(n), 31+n);
+    const int gap = slide(age, 0, 700, 12, 0);
+    for (int i=0; i<7; ++i) {
+      for (int side : {-1,1}) {
+        const int x = 192 + side * (17 + gap);
+        stage.pixel(x, 17+i); stage.pixel(x, 45-i);
+        stage.pixel(x-side*i, 17); stage.pixel(x-side*i, 45);
+      }
+    }
+    left.center("PROTEJA O REI", 54);
+  }
+}
+
 void replay(Frame& left, Frame& right, const BoardApp& app, unsigned age) {
-  const auto& san = app.record().lastSan();
   const Move move = app.lastMove();
-  const bool castle = san.compare(0, 3, "O-O") == 0;
+  const auto moved = app.game().position().pieceAt(move.to);
+  const bool castle = (moved == Piece::WhiteKing || moved == Piece::BlackKing) &&
+                      std::abs(int(move.to) - int(move.from)) == 2;
   const bool promo = move.promotion != Promotion::None;
   const bool ep = app.lastEnPassant();
-  const bool check = app.game().positionStatus().inCheck;
-  const bool mate = app.game().ending().reason == EndReason::Checkmate;
-  const bool capture = san.find('x') != std::string::npos;
-  const auto* shape = silhouette(app.game().position().pieceAt(move.to));
-  header(left, castle ? "ROQUE" : ep ? "EN PASSANT" : promo ? "PROMOCAO" : capture ? "CAPTURA" : "LANCE ACEITO");
-  header(right, mate ? "XEQUE-MATE" : check ? "XEQUE" : "REGISTRADO");
+  const bool capture = app.lastVictim() != Piece::Empty;
+  const auto* shape = silhouette(moved);
+  header(left, castle ? (move.to % 8 == 2 ? "ROQUE LONGO" : "ROQUE CURTO") :
+               ep ? "EN PASSANT" : promo ? "PROMOCAO" : capture ? "CAPTURA" : "ORIGEM");
+  header(right, "DESTINO");
   Stage stage{left,right};
   for (int x = 0; x < 256; ++x) {
     if ((x + age/25) % 16 < 5) stage.pixel(x, 48);
@@ -116,7 +176,6 @@ void replay(Frame& left, Frame& right, const BoardApp& app, unsigned age) {
     const int jump = std::max(0, 16 - std::abs(x - 118) / 4);
     stage.piece(lane(x), 24 - jump/2, king);
     stage.piece(lane(slide(age, 670, 420, 216, 144)), 24, tower);
-    left.center(longSide ? "ROQUE LONGO" : "ROQUE CURTO", 53);
   } else if (promo) {
     const int x = slide(age, 60, 760, 20, 180);
     const int gate = 145;
@@ -125,7 +184,6 @@ void replay(Frame& left, Frame& right, const BoardApp& app, unsigned age) {
     }
     stage.piece(x, 23, x + 12 < gate ? pawn : shape);
     if (age >= 590) stage.burst(gate, 30, age - 590);
-    left.center("ULTIMA FILEIRA", 53);
   } else {
     const int x = slide(age, 70, 820, 16, 186);
     const int jump = std::max(0, 18 - std::abs(112 - x) / 4);
@@ -137,20 +195,14 @@ void replay(Frame& left, Frame& right, const BoardApp& app, unsigned age) {
       if (x + 12 < victim) stage.piece(victim, 24, silhouette(app.lastVictim()));
       else stage.burst(victim + 12, 32, (x + 12 - victim)*6 + (age > 890 ? age - 890 : 0));
     }
-    left.center(ep ? "CAPTURA AO LADO" : capture ? "PECA CAPTURADA" : "JOGADA ACEITA", 53);
   }
-  if (check && age > 900) {
-    for (int i = 0; i < 15; ++i) {
-      stage.pixel(217 - i/3 + (i > 6 ? 5 : 0), 14 + i);
-      stage.pixel(218 - i/3 + (i > 6 ? 5 : 0), 14 + i);
-    }
-  }
-  right.center(san.c_str(), 49, san.size() <= 8 ? 2 : 1);
+  left.center(coordinate(move.from).c_str(), 49, 2);
+  right.center(coordinate(move.to).c_str(), 49, 2);
 }
 
 std::string firstSquare(Occupancy mask) {
   for (uint8_t i = 0; i < 64; ++i)
-    if (mask & (Occupancy{1} << i)) return {char('A' + i % 8), board::squareRank(i)};
+    if (mask & (Occupancy{1} << i)) return coordinate(i);
   return {};
 }
 
@@ -179,7 +231,6 @@ void render(Frame& left, Frame& right, const BoardApp& app, std::uint32_t now) {
   const auto& game = app.game();
   const auto& record = app.record();
   const auto* lesson = app.tutorial();
-  const auto& san = record.lastSan();
   const auto ply = record.plyCount();
   const auto age = now - app.lastMoveAt();
   const bool finished = record.finished();
@@ -191,17 +242,11 @@ void render(Frame& left, Frame& right, const BoardApp& app, std::uint32_t now) {
   const auto expected = game.position().occupancy();
   const auto observed = app.sensorOccupancy();
   if (game.state() == GameState::AwaitingPosition) {
-    const auto reason = app.restoreReason();
+    const auto reason = app.issue();
     const bool restore = reason != ConfirmationStatus::NoMove;
     const char* title = lesson ? lesson->title : "PREPARACAO";
     if (restore) {
-      switch (reason) {
-        case ConfirmationStatus::Ambiguous: title = "LANCE AMBIGUO"; break;
-        case ConfirmationStatus::NoLegalMatch: title = "LANCE ILEGAL"; break;
-        case ConfirmationStatus::UnexpectedMove: title = "LANCE DIFERENTE"; break;
-        case ConfirmationStatus::UnreliableInput: title = "LEITURA PERDIDA"; break;
-        default: title = "LANCE BLOQUEADO"; break;
-      }
+      title = reason == ConfirmationStatus::UnreliableInput ? "LEITURA PERDIDA" : "POSICAO OFICIAL";
       border(left, now / 50);
     }
     header(left, title);
@@ -221,7 +266,10 @@ void render(Frame& left, Frame& right, const BoardApp& app, std::uint32_t now) {
   }
   if (game.state() == GameState::AwaitingCapture) {
     header(left, "CONFIRA CAPTURA");
-    sprite(left, 52, 23 - int(now/80 % 8), pawn);
+    const Occupancy lifted = expected & ~observed;
+    Square from = 0;
+    while (from < 64 && !(lifted & (Occupancy{1} << from))) ++from;
+    if (from < 64) sprite(left, 52, 23 - int(now/80 % 8), silhouette(game.position().pieceAt(from)));
     left.center("Erga e recoloque", 54);
     const auto targets = game.captureTargets();
     header(right, "PECA NO DESTINO");
@@ -233,9 +281,28 @@ void render(Frame& left, Frame& right, const BoardApp& app, std::uint32_t now) {
     right.text("ENTER", 60, 48);
     return;
   }
-  if (ply && age < 1500 && observed == expected && game.state() != GameState::AwaitingPromotion) {
-    replay(left, right, app, age);
+  if (app.issue() == ConfirmationStatus::NoLegalMatch || app.issue() == ConfirmationStatus::UnexpectedMove) {
+    header(left, app.issue() == ConfirmationStatus::NoLegalMatch ? "LANCE ILEGAL" : "LANCE DIFERENTE");
+    left.center("CORRIJA", 22, 2);
+    left.center("A vez continua", 53);
+    header(right, "MESA");
+    boardMap(right, observed, observed ^ expected, now);
+    right.text("AJUSTE", 65, 23);
+    right.text("ENTER", 65, 42);
     return;
+  }
+  if (ply && observed == expected && game.state() != GameState::AwaitingPromotion) {
+    const bool check = game.positionStatus().inCheck;
+    const bool mate = game.ending().reason == EndReason::Checkmate;
+    const unsigned moveTime = check ? 1150 : 1500;
+    if (age < moveTime) {
+      replay(left, right, app, age);
+      return;
+    }
+    if (check && age - moveTime < (mate ? 2400u : 1800u)) {
+      threat(left, right, app, age - moveTime, mate);
+      return;
+    }
   }
   if (finished) {
     const bool complete = lesson && ply == lesson->count;
@@ -251,7 +318,7 @@ void render(Frame& left, Frame& right, const BoardApp& app, std::uint32_t now) {
     header(right, app.saved() ? "PGN SALVO" : "PGN PENDENTE");
     const char* result = end.result == GameResult::WhiteWin ? "1-0" : end.result == GameResult::BlackWin ?
                          "0-1" : end.result == GameResult::Draw ? "1/2-1/2" : "*";
-    right.center(complete ? san.c_str() : result, 23, 2);
+    right.center(complete ? coordinate(app.lastMove().to).c_str() : result, 23, 2);
     right.center(lesson ? "Repetir no PC" : "Nova mesa no PC", 53);
     return;
   }
@@ -260,7 +327,7 @@ void render(Frame& left, Frame& right, const BoardApp& app, std::uint32_t now) {
     sprite(left, 30, 22, pawn); sprite(left, 74, 22, lesson ? tower : queen);
     header(right, "PROMOCAO");
     right.center(game.selectedPromotion() == Promotion::None ? "Q R B N" : "ENTER", 22, 2);
-    right.center(lesson ? "Use promote R" : "Escolha no PC", 53);
+    right.center(game.selectedPromotion() != Promotion::None ? "Confirme no PC" : lesson ? "Use promote R" : "Escolha no PC", 53);
     return;
   }
   const auto side = game.position().sideToMove();
@@ -273,7 +340,7 @@ void render(Frame& left, Frame& right, const BoardApp& app, std::uint32_t now) {
     left.text(color, 58, 20);
     sprite(left, 73, 34, silhouette(game.position().pieceAt(step->move.from)));
     header(right, lesson->title);
-    right.center(app.suggestedCoordinates().c_str(), 16, 2);
+    right.center(route(app.suggestedMove()).c_str(), 16, 2);
     right.center(step->cue, 39);
     right.center(app.incomplete() ? "Complete o lance" : "Enter confirma", 54);
     return;
@@ -283,27 +350,27 @@ void render(Frame& left, Frame& right, const BoardApp& app, std::uint32_t now) {
   const auto& name = record.playerName(side);
   const std::string player = app.computerMode() && side == Color::Black ? "MAQUINA" :
                              name == "?" ? color : name;
-  if (player.size() <= 8) {
-    const int center = (128 - int(player.size()) * 16) / 2;
-    const unsigned t = age % 3600;
-    const int entrance = t < 380 ? (128 - center) * int(380 - t) / 380 : 0;
-    const int exit = t > 3220 ? (128 - center) * int(t - 3220) / 380 : 0;
-    left.text(player.c_str(), center + entrance - exit, 18, 2, true);
+  const int width = int(player.size()) * 16;
+  if (width <= 128) {
+    const int center = (128 - width) / 2;
+    left.text(player.c_str(), slide(age, 0, 280, 128, center), 18, 2, true);
   } else {
-    const int travel = int(player.size()) * 16 + 128;
-    left.text(player.c_str(), 128 - int((now / 15) % travel), 18, 2, true);
+    // Keep both ends readable and keep text on screen throughout the scroll.
+    const unsigned travel = unsigned(width - 128) * 35;
+    const unsigned t = age % (travel + 1600);
+    left.text(player.c_str(), slide(t, 800, travel, 0, 128 - width), 18, 2, true);
   }
-  left.center(game.positionStatus().inCheck ? "PROTEJA O REI" : "JOGADA       >>>", 53);
-  std::string focus = app.suggestedCoordinates();
+  if (player != color) left.center(color, 53);
+  std::string focus = route(app.suggestedMove());
   const bool guided = !focus.empty();
   if (!guided) {
     const auto removed = expected & ~observed, added = observed & ~expected;
     if (removed && !(removed & (removed - 1)) && !(added & (added - 1))) {
       focus = firstSquare(removed);
       if (added) focus += ">" + firstSquare(added);
-    } else focus = observed != expected ? "EM CURSO" : san.empty() ? "JOGUE" : san;
+    } else focus = observed != expected ? "EM CURSO" : ply ? coordinate(app.lastMove().to) : "JOGUE";
   }
-  header(right, guided ? "MOVA NO QUADRO" : observed != expected ? "LEITURA DA MESA" : "TABULEIRO");
+  header(right, guided ? "MOVA NO QUADRO" : observed != expected ? "LEITURA DA MESA" : ply ? "ULTIMO DESTINO" : "TABULEIRO");
   right.center(focus.c_str(), 22, focus.size() <= 8 ? 2 : 1);
   right.center(app.incomplete() ? "Complete o lance" : "Enter confirma", 53);
 }

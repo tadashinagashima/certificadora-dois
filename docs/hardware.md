@@ -4,7 +4,7 @@ As fontes editáveis são o [projeto KiCad 10](../hardware/eletronica/tabuleiro-
 
 ## Eletrônica adotada
 
-A montagem usa uma DevKit V1 com ESP-WROOM-32, módulo CJMCU-2317 com MCP23017-E/SS, 64 reeds normalmente abertos, 64 diodos 1N4148 PTH, dois LEDs, buzzer e dois OLEDs I²C opcionais. O computador alimenta o protótipo, controla a partida por USB serial e recebe o PGN.
+A montagem usa uma DevKit V1 com ESP-WROOM-32, módulo CJMCU-2317 com MCP23017-E/SS, 64 reeds normalmente abertos, 64 diodos 1N4148 PTH, três indicadores LED opcionais e dois OLEDs I²C. O computador alimenta o protótipo, controla a partida por USB serial e recebe o PGN.
 
 O pino **3V3/R15** alimenta a rede `3V3_IO`; GND é comum. **VIN/L15 fica desconectado.** Não usar fonte externa nem aplicar 5 V ao MCP, OLED ou sinais. Wi-Fi e Bluetooth não são necessários e não são inicializados pelo diagnóstico. O regulador marcado `1117C 33 D405` pertence à placa; sua capacidade útil será conferida no teste com o computador e cabo da demonstração.
 
@@ -19,7 +19,7 @@ A1 usa identificadores **L1…L15 e R1…R15**, definidos neste projeto de cima 
 | Wire · SDA / SCL do MCP | 21 / 22 | R5 / R2 | 100 kHz, pull-ups existentes a 3,3 V |
 | Wire1 · SDA / SCL dos OLEDs | 32 / 33 | L6 / L7 | 100 ou 400 kHz, pull-ups integrados nos módulos |
 | LED verde / vermelho | 25 / 26 | L8 / L9 | Ativos HIGH, resistores de 1 kΩ |
-| Buzzer | 27 | L10 | Ativo HIGH, estágio NPN |
+| LED azul | 27 | L10 | Ativo HIGH, resistor de 680 Ω |
 | RESET MCP | 14 | L11 | Open-drain, pull-up externo de 10 kΩ |
 | Alimentação dos periféricos | — | R15 | Saída 3V3 da placa |
 | Terra | — | L14 / R14 | GND comum |
@@ -65,9 +65,11 @@ Confira a serigrafia antes de ligar os conectores. Os módulos ficam lado a lado
 
 No boot os dois barramentos operam a 100 kHz. No terminal da partida, `oled 400` seleciona 400 kHz nos OLEDs e `oled 100` retorna a 100 kHz. Ambos os comandos reinicializam as telas. `tecnico` informa a frequência, os dois endereços e o estado de cada módulo. Uma falha de comunicação em Wire1 permite continuar a varredura da matriz em Wire.
 
-#### LEDs e buzzer
+#### Indicadores opcionais
 
-O buzzer previsto é ativo, 3,3 V, até 30 mA. Q1=2N3904 usa pino 1=emissor/GND, 2=base, 3=coletor; resistor de base de 680 Ω, resistor base-emissor de 100 kΩ e diodo flyback. Conferir tipo, consumo e pinagem dos componentes reaproveitados. Um NPN equivalente só pode ser usado com a ligação ajustada ao seu datasheet; não alimentar o buzzer diretamente pelo GPIO.
+Ligue cada GPIO ao resistor em série, o resistor ao ânodo e o cátodo ao GND comum. Verde (R7, 1 kΩ) indica mesa pronta ou PGN salvo. Azul (R9, 680 Ω) indica estabilização, conferência de captura, promoção ou gravação pendente. Vermelho (R8, 1 kΩ) indica montagem, falha ou lance a corrigir. O terminal e os OLEDs permitem usar o tabuleiro com qualquer indicador ausente.
+
+A revisão destina o GPIO27 ao azul e reaproveita o resistor de 680 Ω previsto para o estágio do buzzer. O buzzer de até 30 mA exigiria chaveamento adicional. Se o protótipo tiver o estágio antigo, desligue o USB e desconecte a entrada desse estágio antes de usar o novo firmware. A 3,3 V, o limite superior calculado para o ramo azul é 4,9 mA, mesmo desprezando a queda no LED. Confira polaridade, corrente e brilho do LED disponível em bancada.
 
 ## Mecânica e montagem
 
@@ -86,7 +88,7 @@ A planilha `Parametros`, coluna B, controla o modelo; preservar aliases e fórmu
 | Canais de fios | 3 mm de largura × 2 mm de profundidade |
 | Ímã de referência | Ferrite Ø12 × 3 mm |
 | Apoios / passagem de parafuso / piloto | 12 × 12 mm / Ø3,4 mm / Ø2,5 mm |
-| LEDs | Dois furos Ø5 mm na frente |
+| LEDs | Três furos Ø5 mm na frente, com o azul ao centro |
 
 A frente (brancas) fica no menor Y. Centros: `X=Margin+(coluna+0,5)×Pitch`, `Y=Margin+(linha+0,5)×Pitch`; a1=(43,75;43,75), h8=(306,25;306,25) mm. Não espelhar casas ao montar pela face inferior.
 
@@ -94,9 +96,9 @@ O fundo ocupa Z=0…6; suporte Z=50…56; junta Z=56…57; vidro Z=57…60. O re
 
 Fundo e suporte medem 350×350×6 mm, com quatro escareados de 90°, Ø6,8×1,7 mm para furos Ø3,4. Paredes frontal/traseira: 350×44×9 mm; laterais: 332×44×9 mm. Travessa central: 332×12×9 mm entre d/e. Apoios de canto possuem pilotos de 10 mm; selecionar fixação e comprimento dos parafusos conforme o MDF.
 
-O suporte tem 64 furos, canais, coletores e passagem de chicote 8×28 mm. Vidro apoiado em junta periférica externa 346×346 mm, com duas pegas laterais R10. A frente recebe os dois LEDs. A abertura lateral de 70×20 mm dá acesso ao USB. Conferir bordas lapidadas, apoio, remoção e retenção no transporte. Fios, soldas, cruzamentos e terminais dobrados não estão modelados; manter redes distintas isoladas e abaixo do apoio do vidro.
+O suporte tem 64 furos, canais, coletores e passagem de chicote 8×28 mm. Vidro apoiado em junta periférica externa 346×346 mm, com duas pegas laterais R10. A frente recebe verde, azul e vermelho nessa ordem, com centros nominais em X = 115, 175 e 235 mm. A abertura lateral de 70×20 mm dá acesso ao USB. Conferir bordas lapidadas, apoio, remoção e retenção no transporte. Fios, soldas, cruzamentos e terminais dobrados não estão modelados; manter redes distintas isoladas e abaixo do apoio do vidro.
 
-Reservas `REF` são envelopes, não desenhos de fabricante: ESP32/USB 58×30×15 mm, placa MCP/interfaces 85×65×18 mm, buzzer 16×16×12 mm. Há 7 mm nominais entre a placa e os terminais inferiores dos reeds, sem fios/conectores. Medir módulos, USB e furação antes de fabricar suportes. Para a demonstração, posicionar os dois OLEDs lado a lado fora da caixa, com os cabos acessíveis. O modelo mecânico usa montagem externa para as telas.
+Reservas `REF` são envelopes, não desenhos de fabricante: ESP32/USB 58×30×15 mm, placa MCP/interfaces 85×65×18 mm. Há 7 mm nominais entre a placa e os terminais inferiores dos reeds, sem fios/conectores. Medir módulos, USB e furação antes de fabricar suportes. Para a demonstração, posicionar os dois OLEDs lado a lado fora da caixa, com os cabos acessíveis. O modelo mecânico usa montagem externa para as telas.
 
 ## Editar, exportar e conferir
 
@@ -125,6 +127,6 @@ A exportação não salva nem substitui o FCStd; os resultados ficam em `hardwar
 5. Com o USB e cabo da demonstração, medir o 3V3 na placa e nos módulos durante varredura, atualização do OLED e teste `t`. Conferir 3,0…3,6 V, aquecimento e ausência de resets ou desconexões.
 6. Em `o` do diagnóstico, conferir ACK à esquerda em 0x3D e à direita em 0x3C. Na aplicação, abrir `tecnico` e executar o roteiro de roque nas duas velocidades (`oled 100` e `oled 400`). Observar se o sprite atravessa a emenda na direção correta, se todas as oito páginas são desenhadas e se algum pedaço da cena anterior persiste. Conferir estabilidade e ausência de falsos movimentos durante vários ciclos.
 7. Se houver analisador lógico, medir SDA/SCL nos dois pares durante a animação. Conferir frequência, subida, ACK e intervalos entre varreduras. Para estimar FPS reais com carga, filmar a animação com taxa conhecida e contar quadros distintos no intervalo. Usar 400 kHz na apresentação se os módulos e o chicote sustentarem a comunicação. Registrar em bancada a frequência e a fluidez obtidas.
-8. Desligar para montar com apenas um OLED e repetir a jogada. Repetir com o outro. Confirmar que a tela presente e o registro USB funcionam. Para exercitar a recuperação em operação, isolar temporariamente SDA de **um** painel com uma chave preparada sem energia, mantendo alimentação e terra. Após reconectar, esperar a sondagem e conferir a repintura completa. Verificar também o retorno à posição válida após lance rejeitado, o PGN no computador, isolamento e acesso ao fundo/USB.
+8. Desligar para montar com apenas um OLED e repetir a jogada. Repetir com o outro. Confirmar que a tela presente e o registro USB funcionam. Para exercitar a recuperação em operação, isolar temporariamente SDA de **um** painel com uma chave preparada sem energia, mantendo alimentação e terra. Após reconectar, esperar a sondagem e conferir a repintura completa. Verificar também a correção direta de um lance, a reposição após perda de aquisição, o PGN no computador, isolamento e acesso ao fundo/USB.
 
-Para medir rejeições em uso, jogue pelo menos 20 capturas legais numa sequência anotada, alternando a ordem de retirada e o ritmo habitual dos jogadores. Conte separadamente as aceitas no primeiro Enter, as que pediram apenas conferir o destino e as que exigiram reposição integral. Compare o SAN salvo com cada jogada executada. Qualquer lance diferente do executado deve ser investigado. Registre a frequência de Wire1 e repita nas duas velocidades para comparar com a experiência no firmware `6749edf`.
+Para medir rejeições em uso, jogue pelo menos 20 capturas legais numa sequência anotada, alternando a ordem de retirada e o ritmo habitual dos jogadores. Conte separadamente as aceitas no primeiro Enter, as que pediram apenas conferir o destino e as que exigiram reposição integral. Inclua arraste sobre uma casa vizinha, peça derrubada e recuperada, captura com retirada rápida e correção direta de um pouso incorreto. Compare o SAN salvo com cada jogada executada. Qualquer lance diferente do executado deve ser investigado. Registre a frequência de Wire1 e repita nas duas velocidades para comparar com a experiência no firmware `6749edf`.

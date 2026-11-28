@@ -8,11 +8,13 @@ Projeto de Engenharia de Computação da UTFPR, Câmpus Cornélio Procópio, par
 
 1. Conecte a DevKit V1 de 30 pinos por USB de dados. [Compile e grave o firmware](docs/firmware.md#compilar-e-gravar-o-esp32).
 2. Feche o monitor serial e abra `python firmware/terminal.py --port COM7` com a porta da placa. O ambiente PlatformIO inclui pySerial. Em outro Python, instale `pyserial==3.5`.
-3. Na abertura, Enter seleciona **dois jogadores**, 4 seleciona **máquina** e 2 abre os **tutoriais**. Monte as peças conforme o desenho, com A1 à esquerda das brancas. O LED verde indica que a matriz está pronta.
+3. Na abertura, Enter seleciona **dois jogadores**, 4 seleciona **máquina** e 2 abre os **tutoriais**. Monte as peças conforme o desenho, com A1 à esquerda das brancas. Com os LEDs opcionais instalados, verde indica que a mesa está pronta.
 4. Faça o gesto completo e pressione Enter em uma linha vazia. No modo máquina, execute também a resposta indicada das pretas. Na promoção, escolha `promote Q`, `promote R`, `promote B` ou `promote N` após o primeiro Enter e confirme a escolha com outro Enter.
 5. Use `finish` para encerrar ou `resign white` / `resign black` para registrar abandono. Aguarde o caminho do PGN antes de desligar. Se a gravação falhar, mantenha a placa ligada e use `pasta CAMINHO` e `save`.
 
-**Confira a captura** pede que você levante e recoloque apenas a peça que capturou e pressione Enter. **Reponha a posição** pede que você monte a última posição aceita. O terminal desenha essa posição e indica quais casas corrigir.
+A confirmação usa dois intervalos de **500 ms**, contados durante o gesto. A origem precisa continuar vazia e a posição final precisa permanecer estável. Se você já terminou e aguardou, Enter aproveita o tempo transcorrido.
+
+**Corrija na mesa** permite ajustar um lance diretamente e confirmar de novo. **Confira a captura** pede que você erga e recoloque a peça que capturou se o destino continuar em dúvida. Em caso de perda de leitura, **Reponha a posição** mostra a última montagem aceita.
 
 Em **Tutorial**, cada lição tem montagem própria, movimentos guiados e um fim. O roque exercita os dois lados do tabuleiro. A promoção pede uma torre. O en passant começa com o avanço duplo preto que cria a oportunidade de captura. Use `repetir` para remontar a mesma lição. [Roteiro de apresentação com peças e lances](docs/firmware.md#roteiro-de-apresentação).
 

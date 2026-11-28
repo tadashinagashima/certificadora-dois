@@ -35,16 +35,17 @@ Feche outros monitores que ocupem a porta. O ambiente PlatformIO já contém pyS
 
 Na abertura, Enter escolhe dois jogadores, 4 escolhe máquina e 2 abre a lista de tutoriais. No modo local, informe os nomes das brancas e pretas ou pressione Enter para usar as cores. Os nomes seguem para o PGN e o letreiro. A fonte do OLED aceita até 24 caracteres ASCII. O terminal simplifica acentos.
 
-Monte a posição desenhada com A1 embaixo à esquerda. R, D, T, B, C e P representam rei, dama, torre, bispo, cavalo e peão. Maiúsculas são brancas. A placa reconhece a ocupação inicial e acende o verde. A cor e a identidade das peças devem ser conferidas por quem as monta.
+Monte a posição desenhada com A1 embaixo à esquerda. R, D, T, B, C e P representam rei, dama, torre, bispo, cavalo e peão. Maiúsculas são brancas. A placa reconhece a ocupação inicial e indica prontidão em verde quando os LEDs estão instalados. A cor e a identidade das peças devem ser conferidas por quem as monta.
 
 **Mova as peças e confirme com Enter.** No roque, termine o movimento do rei e da torre. No en passant, retire também o peão ultrapassado. Na promoção, substitua o peão pela peça desejada, pressione Enter, escolha `promote Q`, `promote R`, `promote B` ou `promote N` e confirme novamente.
 
 | Mensagem | Ação na mesa |
 | --- | --- |
+| **Corrija na mesa** | Ajuste a peça onde ela estiver e confirme novamente. Em máquina ou tutorial, execute o destino indicado. |
 | **Complete o movimento** | Termine o gesto que começou e pressione Enter. |
 | **A leitura ainda oscila** | Centralize as peças, aguarde a estabilização e confirme novamente. |
-| **Confira a captura** | Erga a peça que capturou, deixe a casa livre por um instante e recoloque-a no mesmo destino. Pressione Enter. O terminal marca as casas possíveis. |
-| **Reponha a posição** | Refaça a última posição aceita, inclusive a peça capturada. O terminal mostra as divergências. Aguarde o verde antes de tentar outro lance. |
+| **Confira a captura** | Erga a peça que capturou, deixe a casa livre por um instante e recoloque-a no mesmo destino. Pressione Enter. O terminal marca os destinos possíveis. Você também pode corrigir a origem ou o destino e confirmar a nova configuração. |
+| **Reponha a posição** | Após perda de leitura, refaça a última posição aceita, inclusive a peça capturada. O terminal mostra as divergências. Aguarde o verde antes de tentar outro lance. |
 
 | Comando no terminal | Efeito |
 | --- | --- |
@@ -69,7 +70,7 @@ As duas primeiras cenas usam a mesma partida. Cada tutorial começa com sua pró
 
 | Cena e montagem | Ações | O que mostrar |
 | --- | --- | --- |
-| Dois jogadores, posição inicial | Leve E2 a E5 e pressione Enter. Volte a E2, aguarde verde, mova E2 a E4, espere e só então pressione Enter. | A rejeição conserva a vez das brancas e o PGN vazio. O lance válido aparece como `1. e4 *`. |
+| Dois jogadores, posição inicial | Leve E2 a E5 e pressione Enter. Corrija diretamente de E5 para E4 e confirme. | A rejeição conserva a vez das brancas e o PGN vazio. O lance válido aparece como `1. e4 *`. |
 | Máquina, mesma partida | Digite `maquina`. Execute a resposta preta destacada e confirme. Digite `finish`. | O tabuleiro muda de vez após a confirmação. Abra o PGN no caminho informado. |
 | `tutorial roque`. Reis em E1/E8 e torres em A1/H1/A8/H8 | Mova E1–G1 **e** H1–F1, depois Enter. Mova E8–C8 **e** A8–D8, depois Enter. | Rei e torre compartilham um lance. O lado do roque muda e o PGN contém `1. O-O O-O-O *`. |
 | `tutorial promocao`. Brancas com rei E1 e peão A7, pretas com rei H8 | Substitua o peão A7 por uma torre branca em A8. Enter, `promote R`, Enter. | A torre recém-promovida dá xeque na oitava fileira. Confira `a8=R+`. |
@@ -79,24 +80,25 @@ As duas primeiras cenas usam a mesma partida. Cada tutorial começa com sua pró
 
 ### Cenas dos OLEDs
 
-![Lição de roque com mapa da mesa e passagem do rei e da torre pelos dois OLEDs](preview/roque.gif)
+![No xeque-mate, as grades se fecham em torno do rei e a coroa aparece no painel do vencedor](preview/mate.gif)
 
 As prévias foram extraídas dos dois buffers de 128×64 do renderizador do firmware, com a fonte U8g2 e posições do simulador. A amostragem é de 40 ms. A tela esquerda corresponde a 0x3D e a direita a 0x3C. A taxa efetiva no vidro depende do volume de pixels enviados e da frequência de Wire1.
 
 | Durante o jogo | Na apresentação |
 | --- | --- |
-| [Partida e captura](preview/partida.gif) · [Xeque-mate](preview/mate.gif) | Letreiro dos jogadores, deslocamento entre as telas, impacto e resultado. |
+| [Partida e captura](preview/partida.gif) · [Xeque](preview/xeque.gif) · [Xeque-mate](preview/mate.gif) | Origem e destino em maiúsculas. No xeque, um pulso localiza o rei ameaçado. No mate, duas grades se fecham e a coroa identifica o vencedor. |
 | [Roque](preview/roque.gif) · [Promoção](preview/promocao.gif) · [En passant](preview/en-passant.gif) | O mapa indica origem e destino. A segunda tela orienta o gesto e exibe o lance registrado. |
-| [Esclarecer uma captura](preview/captura.gif) · [Repor a posição](preview/reposicao.gif) | Compare o pedido de levantar a peça no destino com o mapa de casas a corrigir após um lance ilegal. |
+| [Conferir captura](preview/captura.gif) · [Corrigir lance](preview/correcao.gif) · [Repor após falha](preview/reposicao.gif) | O jogador pode esclarecer a captura ou ajustar o lance diretamente. Se a matriz perder a leitura, o mapa orienta a reposição. |
 
 No simulador, demonstre o esclarecimento com `new ambiguous`, `sync`, `lift a1` e Enter. O tabuleiro só sabe que a torre saiu de A1. Erga e recoloque em B1 com `lift b1` e `place b1`, depois confirme. O PGN registra `Rxb1`. Para demonstrar mate, parta de `new` e `sync` e execute F2–F3, E7–E5, G2–G4 e D8–H4, confirmando cada lance.
 
 ## Da leitura à confirmação
 
-- **Aquisição.** Wire varre o MCP23017 a 100 kHz, uma coluna por vez, com 300 µs de acomodação. A aplicação agenda uma leitura completa a cada 25 ms. Cada casa tem debounce próprio de 25 ms. Enter aguarda a próxima varredura e dá ao filtro até 200 ms para assentar. Se o gesto continuar instável, a tentativa fica aberta.
-- **Captura.** A origem pode sair antes ou depois da vítima. Entre os lances legais com a mesma ocupação final, a reposição estável do destino com a origem vazia distingue a casa capturada. Se o filtro perder uma vacância breve, uma varredura completa que tenha visto o destino livre também ajuda quando há um único destino legal. Com evidência insuficiente ou conflitante, o controle pede o gesto de conferência. Uma sugestão da máquina ou do tutorial nunca substitui a observação.
-- **Continuidade.** Após um intervalo superior a 100 ms entre amostras, o filtro estabiliza novamente a mesa. A ocupação final ainda pode identificar o lance. Transições que cruzaram a lacuna não provam uma captura. Ao esgotar os 64 quadros de histórico, a confirmação também reavalia o ponto de chegada. Uma falha comunicada pelo MCP descarta o quadro, põe o expansor em reset e exige reencontrar a posição oficial. A aplicação tenta reinicializá-lo a cada segundo.
-- **OLEDs.** Dois buffers do mesmo instante permanecem fixos até o fim do envio. O driver intercala blocos de até 32 bytes a 100 kHz ou 64 bytes a 400 kHz, envia diferenças e atualiza o cache após ACK. Cada transação tem timeout de 12 ms. Um painel que volta a responder é reinicializado e recebe as oito páginas antes de acender. A sondagem ocorre a cada três segundos. `tecnico` mostra frequência, endereço e estado. A meta do renderizador é 25 FPS.
+- **Aquisição.** Wire lê o MCP23017 a 100 kHz, uma coluna por vez, com 300 µs de acomodação. Uma varredura completa é agendada a cada 25 ms. O debounce de 25 ms é individual por casa.
+- **Gesto.** O firmware cronometra continuamente a vacância das casas de origem e a estabilidade do quadro filtrado. Ambas exigem 500 ms. Arrastar por uma casa intermediária reinicia o relógio do quadro quando a ocupação filtrada muda. Um rebote que o filtro suprimiu preserva o tempo acumulado. Enter aguarda a próxima leitura e, se necessário, o restante da janela, com um limite de espera de 575 ms verificado a cada varredura. Se a oscilação persistir, o jogador pode ajustar e confirmar de novo.
+- **Captura.** A vítima pode sair antes ou depois da peça que captura. A THC fornece todos os lances legais. Se a ocupação final comporta uma captura comum, é preciso observar um pouso filtrado em um único destino legal com a origem livre. A retirada intermediária da vítima pode durar menos de 500 ms. Uma só varredura bruta é insuficiente. Se faltarem evidências ou houver dois destinos plausíveis, o jogador pode levantar e recolocar a peça no destino. A nova observação esclarece o gesto. A sugestão da máquina ou do tutorial também precisa coincidir com o lance executado.
+- **Recuperação.** O próximo Enter reavalia toda a mesa a partir da posição oficial. Isso permite corrigir deslocamento, sobreposição e destino sem refazer o lance inteiro. Se mudar de captura para um lance comum, devolva também a vítima à sua casa. Reeds indicam ocupação e cabe ao jogador conferir a identidade das peças. Após mais de 100 ms sem amostra, o filtro reinicia a contagem e descarta evidência que atravessou a lacuna. Se as 64 transições do histórico forem esgotadas, o controle reavalia o ponto de chegada. Uma falha comunicada pelo MCP descarta o quadro e exige 500 ms com a ocupação oficial reposta. O firmware tenta reinicializar o expansor a cada segundo.
+- **OLEDs.** Dois buffers do mesmo instante permanecem fixos até o fim do envio. O driver intercala blocos de até 32 bytes a 100 kHz ou 64 bytes a 400 kHz, envia diferenças e atualiza o cache após ACK. Cada transação tem timeout de 12 ms. Um painel que volta a responder é reinicializado e recebe as oito páginas antes de acender. A sondagem ocorre a cada três segundos. `tecnico` mostra frequência, endereço e estado. O renderizador agenda até 25 quadros por segundo e termina o envio do par antes de compor outro.
 
 ## Registro e protocolo
 
@@ -123,7 +125,7 @@ arduino-cli monitor --port COM7 --config baudrate=115200
 | `r` | Reinicializa e verifica MCP23017. |
 | `v` | Alterna COL_a LOW estática para medição; suspende varredura. |
 | `o` | Consulta 0x3C e 0x3D e informa ACK ou ausência de resposta em cada endereço. |
-| `t` / `?` | Testa LEDs/buzzer por aproximadamente 120 ms / ajuda. |
+| `t` / `?` | Acende os três LEDs por aproximadamente 120 ms / ajuda. |
 
 O diagnóstico usa o [mesmo driver MCP23017 da aplicação](../firmware/BoardHardware.h) e exibe leituras brutas. Em falha, o driver descarta o quadro e mantém o MCP em RESET. Use `r` para retomar. Para testar texto no OLED, grave a aplicação principal.
 

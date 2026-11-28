@@ -49,12 +49,12 @@ HINTS = {
     "CONFIRM Incomplete": "Complete o movimento na mesa e pressione Enter novamente.",
     "CONFIRM Settling": "A leitura ainda oscila. Centralize as peças e pressione Enter novamente.",
     "CONFIRM Accepted": "Lance aceito.",
-    "CONFIRM UnexpectedMove": "Reponha a posição anterior e execute o lance indicado.",
+    "CONFIRM UnexpectedMove": "Ajuste as peças para o lance indicado e confirme novamente.",
     "CONFIRM NoMove": "Nenhum movimento detectado.",
     "CONFIRM PromotionRequired": "Escolha a peça com promote Q, R, B ou N.",
     "CONFIRM UnreliableInput": "Aguarde os sensores e reponha a última posição aceita.",
-    "CONFIRM NoLegalMatch": "Lance inválido. Reponha a posição anterior e refaça o lance.",
-    "CONFIRM Ambiguous": "Movimento ambíguo. Reponha a posição anterior.",
+    "CONFIRM NoLegalMatch": "Lance inválido. Corrija diretamente na mesa e pressione Enter.",
+    "CONFIRM Ambiguous": "Movimento inconclusivo. Ajuste as peças e confirme novamente.",
     "CONFIRM PositionMismatch": "Reponha as peças na última posição aceita.",
     "ERROR SavePending": "Use save antes de iniciar outra partida.",
     "ERROR Command": "Comando desconhecido. Digite ajuda para ver as opções.",
@@ -161,7 +161,7 @@ def show_position(lines, notice=""):
         targets = sections.get("CAPTURE", "").upper().split()
         rail += [colored("CONFIRA A CAPTURA", YELLOW), "Levante e recoloque a peça que capturou.",
                  "Casas possíveis   " + " ".join(targets), "Pressione Enter após o pouso.",
-                 "Para cancelar, reponha a posição do desenho."]
+                 "Você também pode corrigir o lance diretamente."]
     elif state == "Finished":
         reason, result = sections["ENDING"].split()
         endings = {"Manual": "Encerramento manual", "Checkmate": "Xeque-mate", "Stalemate": "Afogamento",
@@ -192,6 +192,8 @@ def show_position(lines, notice=""):
         rail.append("Complete o gesto e pressione Enter.")
     else:
         rail += ["SUA JOGADA", "Mova as peças. Enter confirma."]
+    if "CORRECT" in sections:
+        rail += [colored("CORRIJA NA MESA", RED), "Ajuste as peças e pressione Enter."]
     if io["check"] == "1" and state != "Finished":
         rail.append(colored("XEQUE", YELLOW))
     wide = shutil.get_terminal_size().columns >= 76
@@ -414,7 +416,7 @@ def interact(writer, reader, args):
         if panel:
             # Ignore blinking indicators and intermediate lifts while a move is in flight.
             key = tuple(line.split(" frames=")[0] for line in lines
-                        if line.startswith(("STATE ", "FEN ", "CPU ", "MODE ", "WHITE_NAME ", "BLACK_NAME ", "OLED", "LESSON ", "RESTORE ", "TARGET ", "CUE ", "CAPTURE ")))
+                        if line.startswith(("STATE ", "FEN ", "CPU ", "MODE ", "WHITE_NAME ", "BLACK_NAME ", "OLED", "LESSON ", "RESTORE ", "TARGET ", "CUE ", "CAPTURE ", "CORRECT ")))
             if any(line.startswith("STATE AwaitingPosition") for line in lines):
                 key += tuple(line for line in lines if line.startswith("OCC "))
             if changes_only and key == last_panel and not (offer and save_offered):

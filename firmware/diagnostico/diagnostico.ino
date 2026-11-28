@@ -87,7 +87,7 @@ void toggleMeasurementColumn() {
 void printHelp() {
   Serial.println("DIAGNOSTICO, NAO E FIRMWARE DE XADREZ. Serial 115200 baud.");
   Serial.println("m=matriz; r=reset MCP; v=COL_a fixa/liberar para medicao; ?=ajuda");
-  Serial.println("o=consultar endereco OLED; t=LEDs+buzzer 120ms");
+  Serial.println("o=consultar endereco OLED; t=LEDs verde, vermelho e azul 120ms");
   Serial.println("Transicoes da matriz sao brutas, sem debounce e sem historico persistente.");
 }
 

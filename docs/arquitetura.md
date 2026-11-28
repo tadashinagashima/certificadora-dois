@@ -10,7 +10,7 @@ flowchart LR
     X <-->|Wire 21/22| E[ESP32]
     PC[Terminal no computador] <-->|USB serial| E
     PC --> PGN[Arquivo PGN]
-    E --> S[LEDs e buzzer]
+    E -.-> S[LEDs verde, azul e vermelho]
     E -.->|Wire1 32/33| O[OLED esquerdo 0x3D e direito 0x3C]
 ```
 
@@ -32,25 +32,25 @@ A montagem adota USB do computador, regulador da DevKit V1, matriz direta e oito
 
 O firmware da partida e o diagnóstico usam o mesmo [driver da matriz](../firmware/BoardHardware.h). O simulador substitui os contatos por leituras com relógio virtual e usa o mesmo filtro e o mesmo protocolo da placa.
 
-A cada Enter, o interpretador compara a ocupação final com a de todos os lances legais gerados pela THC. Num roque são quatro casas alteradas. Numa captura comum, o destino já estava ocupado, por isso a saída e o pouso ajudam a identificar a vítima. Se o jogador precisar esclarecer o destino, o controle conserva a posição e pede um gesto local. Uma posição ilegal ou uma perda real de aquisição exige reposição.
+A cada Enter, o interpretador compara a ocupação final com a de todos os lances legais gerados pela THC. Num roque são quatro casas alteradas. Numa captura comum, o destino já estava ocupado, por isso a saída e o pouso ajudam a identificar a vítima. Se o jogador precisar esclarecer o destino, o controle conserva a posição e pede um gesto local. O jogador pode corrigir um lance na mesa e confirmar novamente. Uma falha de aquisição exige reencontrar a posição oficial.
 
 Dois jogadores, máquina e tutoriais usam o mesmo caminho de confirmação. A máquina escolhe uma resposta entre os lances ordenados da THC. Os tutoriais fornecem uma FEN e uma sequência de movimentos físicos. A sugestão é conferida após a identificação do gesto. O controle aplica o lance numa cópia da posição e o registro confere o SAN, a posição resultante e o resultado antes de publicar a jogada.
 
-O computador confirma a gravação somente depois de verificar e publicar o PGN. Enquanto aguarda essa confirmação, o ESP32 conserva a partida encerrada em RAM. O [guia de firmware](firmware.md) descreve a recuperação e os comandos. O [modelo Astah](diagramas/tabuleiro-xadrez-sensorial.asta) preserva os diagramas editáveis da concepção original.
+O computador confirma a gravação somente depois de verificar e publicar o PGN. Enquanto aguarda essa confirmação, o ESP32 conserva a partida encerrada em RAM. O [guia de firmware](firmware.md) descreve a recuperação e os comandos. O [modelo Astah](diagramas/tabuleiro-xadrez-sensorial.asta) contém os diagramas editáveis de atividades e componentes, incluindo a correção direta e a gravação por USB.
 
 ## Requisitos funcionais
 
 | ID | Comportamento verificável |
 | --- | --- |
 | RF01 | Cada reed indica a ocupação de sua casa. |
-| RF02 | A aquisição preserva transições estáveis e vacâncias breves relevantes para distinguir capturas. |
+| RF02 | O filtro registra transições após o debounce de 25 ms. A origem vazia e o quadro final estável precisam acumular 500 ms cada, em paralelo. |
 | RF03 | Enter no terminal solicita a interpretação da tentativa. A espera ou o pouso isolado preservam a vez. |
 | Modo máquina | A aplicação guarda a sugestão legal das pretas. O terminal e o OLED mostram a origem e o destino, e o controle verifica a execução física antes de registrar a resposta. |
 | Tutorial | Selecionar e reiniciar roque, promoção ou en passant. O terminal orienta a montagem e cada ação física. O último passo encerra o registro da lição. |
 | RF04 | A confirmação exige um candidato identificável na posição oficial. Um destino de captura indistinguível pode ser esclarecido levantando e recolocando a peça. |
 | RF05 | A validação cobre capturas, roque, en passant e promoção. |
 | RF06 | Apenas lances confirmados e legais atualizam a posição. |
-| RF07 | LED vermelho e buzzer sinalizam rejeição. |
+| RF07 | Terminal e OLEDs orientam a correção. Os LEDs opcionais distinguem prontidão, espera e erro. |
 | RF08 | O jogador escolhe Q/R/B/N pelo terminal para concluir a promoção. |
 | RF09 | O terminal permite encerrar a partida ou registrar abandono. |
 | RF10 | Mate, afogamento e material insuficiente reconhecido pela THC encerram a partida. |

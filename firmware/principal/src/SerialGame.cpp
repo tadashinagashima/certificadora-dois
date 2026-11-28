@@ -164,7 +164,11 @@ std::string SerialGame::start(const std::string& scenario, const Tutorial* lesso
 }
 
 std::string SerialGame::confirm() {
-  if (simulation_ && simAvailable_) advance(board::SCAN_INTERVAL_MS + board::REED_DEBOUNCE_MS);
+  if (simulation_ && simAvailable_) {
+    const auto start = now_;
+    do { advance(board::SCAN_INTERVAL_MS); }
+    while (!app_.settled(now_) && now_ - start < board::CONFIRM_WAIT_MS);
+  }
   const auto result = app_.confirm(now_);
   if (app_.fault() != RecordStatus::Ok) return fault(app_.fault());
   return std::string("CONFIRM ") + name(result) + "\n";
@@ -194,7 +198,6 @@ void SerialGame::advance(std::uint32_t duration) {
       simSampleAt_ = now_;
       app_.sample(simRaw_, now_);
     }
-    app_.tick(now_);
   }
 }
 
@@ -214,7 +217,7 @@ std::string SerialGame::status() const {
       " fifty=" + std::to_string(position.fiftyMoveClaim) + "\n";
   const auto lights = app_.indicators(now_);
   output += "IO settled=" + std::to_string(app_.settled(now_)) + " green=" + std::to_string(lights.green) +
-      " red=" + std::to_string(lights.red) + " buzzer=" + std::to_string(lights.buzzer) +
+      " red=" + std::to_string(lights.red) + " blue=" + std::to_string(lights.blue) +
       " saved=" + std::to_string(app_.saved()) + " check=" + std::to_string(position.inCheck) +
       " last=" + (app_.record().lastSan().empty() ? "-" : app_.record().lastSan()) + "\n";
   if (app_.game().state() == GameState::AwaitingCapture) {
@@ -233,8 +236,10 @@ std::string SerialGame::status() const {
     if (app_.suggestedMove().from != kInvalidSquare)
       output += "CPU " + app_.suggestedCoordinates() + "\n";
   }
-  if (app_.restoreReason() != ConfirmationStatus::NoMove)
-    output += std::string("RESTORE ") + name(app_.restoreReason()) + "\n";
+  if (app_.game().state() == GameState::AwaitingPosition && app_.issue() != ConfirmationStatus::NoMove)
+    output += std::string("RESTORE ") + name(app_.issue()) + "\n";
+  else if (app_.issue() == ConfirmationStatus::NoLegalMatch || app_.issue() == ConfirmationStatus::UnexpectedMove)
+    output += std::string("CORRECT ") + name(app_.issue()) + "\n";
   if (const auto* lesson = app_.tutorial()) {
     output += std::string("MODE tutorial\nLESSON ") + lesson->id + " " + std::to_string(lesson->count) + "\n";
     if (const auto* step = app_.step())
@@ -370,7 +375,7 @@ std::string SerialGame::dispatch(const std::string& line) {
     if (app_.game().state() == GameState::Finished) return "ERROR GameFinished\n";
     simRaw_ = value;
     simAvailable_ = true;
-    advance(75);
+    advance(verb == "sync" ? board::POSITION_STABLE_MS + 2 * board::SCAN_INTERVAL_MS : 75);
     return "OK observe\n";
   }
   inputLost();

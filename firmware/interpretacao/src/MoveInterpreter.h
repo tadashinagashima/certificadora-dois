@@ -26,6 +26,6 @@ struct InterpretationResult {
 InterpretationResult interpretMove(const AttemptSnapshot& attempt,
                                    const ChessAdapter& position,
                                    Promotion selection = Promotion::None,
-                                   Occupancy briefLandings = 0, bool verifyingCapture = false);
+                                   std::size_t clarificationFrame = kHistoryCapacity);
 
 }  // namespace chessboard

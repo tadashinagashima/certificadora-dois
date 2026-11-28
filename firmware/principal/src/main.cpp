@@ -57,7 +57,7 @@ void serviceConsole(bool scanned) {
   if (confirming) {
     // One Enter owns one reply. Allow the normal scan/debounce to finish
     // while continuing to service the board, screens and watchdog.
-    if (scanned && (game->app().settled(millis()) || !hardware.ready() || millis() - confirmAt >= 200)) {
+    if (scanned && (game->app().settled(millis()) || !hardware.ready() || millis() - confirmAt >= board::CONFIRM_WAIT_MS)) {
       confirming = false;
       respond("confirm");
     }
@@ -108,7 +108,6 @@ void loop() {
   }
   const bool scanned = now - lastScan >= board::SCAN_INTERVAL_MS;
   if (scanned) acquire();
-  game->app().tick(millis());
   serviceConsole(scanned);
   hardware.indicate(game->app().indicators(millis()));
   principal::display::update(game->app(), millis());

@@ -153,7 +153,8 @@ std::string SerialGame::start(const std::string& scenario, const Tutorial* lesso
   const Scenario* selected = nullptr;
   for (const auto& item : scenarios) if (scenario == item.id) selected = &item;
   if (!selected) return "ERROR Scenario\n";
-  if (app_.record().finished() && !app_.saved()) return "ERROR SavePending\n";
+  if (app_.savePending()) return "ERROR SavePending\n";
+  if (!app_.tutorial() && app_.record().plyCount() && !app_.record().finished()) return "ERROR ActiveGame\n";
   ChessAdapter initial;
   const char* fen = lesson ? lesson->fen : selected->fen;
   if (fen && !initial.loadFen(fen)) return "ERROR Fixture\n";
@@ -217,7 +218,7 @@ std::string SerialGame::status() const {
       " fifty=" + std::to_string(position.fiftyMoveClaim) + "\n";
   const auto lights = app_.indicators(now_);
   output += "IO settled=" + std::to_string(app_.settled(now_)) + " green=" + std::to_string(lights.green) +
-      " red=" + std::to_string(lights.red) + " yellow=" + std::to_string(lights.yellow) +
+      " pending=" + std::to_string(app_.confirming()) + " red=" + std::to_string(lights.red) + " yellow=" + std::to_string(lights.yellow) +
       " saved=" + std::to_string(app_.saved()) + " check=" + std::to_string(position.inCheck) +
       " last=" + (app_.record().lastSan().empty() ? "-" : app_.record().lastSan()) + "\n";
   if (app_.game().state() == GameState::AwaitingCapture) {
@@ -253,9 +254,9 @@ std::string SerialGame::status() const {
 
 std::string SerialGame::command(const std::string& line, std::uint32_t now) {
   if (!simulation_) now_ = now;
-  const bool wasPending = app_.record().finished() && !app_.saved();
+  const bool wasPending = app_.savePending();
   auto reply = dispatch(line);
-  if (app_.record().finished() && !app_.saved() &&
+  if (app_.savePending() &&
       (!wasPending || line == "status" || line == "save")) {
     const auto pgn = app_.record().pgn();
     reply += "SAVE_PENDING " + sessionId() + " " + std::to_string(pgn.size()) +
@@ -282,13 +283,12 @@ std::string SerialGame::dispatch(const std::string& line) {
     return "OK name\n";
   }
   if (line.empty() || line.size() > LineReceiver::capacity || (!bare && (arg.empty() || arg.find(' ') != std::string::npos))) {
-    inputLost();
     return "ERROR Syntax\n";
   }
   if (verb == "help" && bare) {
     if (!simulation_)
-      return "COMMANDS new, confirm, tutorial roque|promocao|en-passant|restart, mode cpu|local, oled 100|400, promote Q|R|B|N, finish, resign white|black, save, status, pgn, metrics, help\n";
-    std::string text = "COMMANDS new [scenario], confirm, tutorial roque|promocao|en-passant|restart, sync, observe HEX16, lift SQ, place SQ, promote Q|R|B|N, interrupt, finish, resign white|black, status, pgn, help\nSCENARIOS";
+      return "COMMANDS new, confirm, tutorial roque|promocao|en-passant|restart, mode cpu|local, oled 100|400, Q|R|B|N, finish, resign white|black, save, status, pgn, metrics, help\n";
+    std::string text = "COMMANDS new [scenario], confirm, tutorial roque|promocao|en-passant|restart, sync, observe HEX16, lift SQ, place SQ, Q|R|B|N, interrupt, finish, resign white|black, status, pgn, help\nSCENARIOS";
     for (const auto& item : scenarios) text += std::string(" ") + item.id;
     return text + "\nIO mode cpu|local, save, raw HEX16, wait MS\n";
   }
@@ -297,8 +297,6 @@ std::string SerialGame::dispatch(const std::string& line) {
     if (arg == "restart") selected = app_.tutorial();
     for (const auto& lesson : tutorials) if (arg == lesson.id) selected = &lesson;
     if (!selected) return "ERROR Tutorial\n";
-    if (!app_.tutorial() && app_.record().plyCount() && !app_.record().finished())
-      return "ERROR ActiveGame\n";
     return start("start", selected);
   }
   if (verb == "mode" && (arg == "cpu" || arg == "local")) {
@@ -312,16 +310,17 @@ std::string SerialGame::dispatch(const std::string& line) {
   if (verb == "status" && bare) return status();
   if (verb == "hello" && bare) return "PROTOCOL 3\n";
   if (verb == "pgn") {
-    if (!bare && (!app_.record().finished() || arg != sessionId())) return "ERROR Session\n";
+    if (!bare && (app_.tutorial() || !app_.record().finished() || arg != sessionId())) return "ERROR Session\n";
     return "PGN_BEGIN\n" + app_.record().pgn() + "PGN_END\n";
   }
   if (verb == "new") return start(bare ? "start" : arg);
   if (verb == "saved" && !bare) {
-    if (!app_.record().finished() || arg != sessionId()) return "ERROR Session\n";
+    if (app_.tutorial() || !app_.record().finished() || arg != sessionId()) return "ERROR Session\n";
     app_.acknowledgeSave();
     return "OK saved\n";
   }
   if (verb == "save" && bare) {
+    if (app_.tutorial()) return "OK tutorial\n";
     if (!app_.record().finished()) return "ERROR NotFinished\n";
     return app_.saved() ? "OK saved\n" : "OK save\n";
   }
@@ -344,22 +343,24 @@ std::string SerialGame::dispatch(const std::string& line) {
     }
     return "OK " + verb + "\n";
   }
-  if (app_.fault() != RecordStatus::Ok) return std::string("ERROR FaultLatched ") + name(app_.fault()) + "\n";
-  if (verb == "confirm" && bare) return confirm();
   if (verb == "finish" && bare) return end(false, Color::White);
   if (verb == "resign" && (arg == "white" || arg == "black")) return end(true, arg == "white" ? Color::White : Color::Black);
+  if (app_.fault() != RecordStatus::Ok) return std::string("ERROR FaultLatched ") + name(app_.fault()) + "\n";
+  if (verb == "confirm" && bare) return confirm();
   if (verb == "interrupt" && bare) {
     if (!simulation_) return "ERROR SimulationOnly\n";
     inputLost();
     return "OK interrupt\n";
   }
-  if (verb == "promote" && !bare) {
-    Promotion selection = Promotion::None;
-    if (arg == "Q") selection = Promotion::Queen;
-    if (arg == "R") selection = Promotion::Rook;
-    if (arg == "B") selection = Promotion::Bishop;
-    if (arg == "N") selection = Promotion::Knight;
-    return app_.promote(selection) ? "OK promote\n" : "ERROR Promotion\n";
+  if ((bare && verb.size() == 1) || verb == "promote") {
+    const std::string key = bare ? verb : arg;
+    const auto index = key.size() == 1 ? std::string("qrbnQRBN").find(key[0]) : std::string::npos;
+    if (index != std::string::npos) {
+      if (!app_.promote(static_cast<Promotion>(1 + index % 4))) return "ERROR Promotion\n";
+      if (simulation_) advance(board::SCAN_INTERVAL_MS);
+      return "OK promote\n";
+    }
+    if (verb == "promote") return "ERROR Promotion\n";
   }
   if (verb == "sync" || verb == "observe" || verb == "lift" || verb == "place") {
     if (!simulation_) return "ERROR SimulationOnly\n";
@@ -371,14 +372,13 @@ std::string SerialGame::dispatch(const std::string& line) {
       if (!attempt.readingAvailable) return "ERROR NoObservation\n";
       const Occupancy bit = Occupancy{1} << ((arg[1] - '1') * 8 + arg[0] - 'a');
       value = verb == "lift" ? attempt.currentOccupancy & ~bit : attempt.currentOccupancy | bit;
-    } else { inputLost(); return "ERROR Observation\n"; }
+    } else return "ERROR Observation\n";
     if (app_.game().state() == GameState::Finished) return "ERROR GameFinished\n";
     simRaw_ = value;
     simAvailable_ = true;
     advance(verb == "sync" ? board::POSITION_STABLE_MS + 2 * board::SCAN_INTERVAL_MS : 75);
     return "OK observe\n";
   }
-  inputLost();
   return "ERROR Command\n";
 }
 

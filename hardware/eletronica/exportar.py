@@ -51,7 +51,7 @@ for rank in range(1,9):
     row_nodes|={(resistor,'2'),('U1',str(rank if rank<8 else 27))}
     assert nets[f'ROW_{rank}']==row_nodes,('direct row topology',rank)
 for index, (gpio, value, color) in enumerate([
-        ('LED_GREEN', '1k', 'VERDE'), ('LED_YELLOW', '1k', 'AMARELO'), ('LED_RED', '1k', 'VERMELHO')]):
+        ('LED_GREEN', '100', 'VERDE'), ('LED_YELLOW', '100', 'AMARELO'), ('LED_RED', '1k', 'VERMELHO')]):
     resistor, led = f'R{7+index}', f'D{65+index}'
     assert components[resistor] == value and components[led] == color
     assert {pins[resistor, '1'], pins[resistor, '2']} == {gpio, pins[led, '2']}

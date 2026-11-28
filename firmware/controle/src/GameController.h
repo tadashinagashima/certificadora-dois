@@ -34,9 +34,8 @@ class GameController {
   void markInputInterrupted();
   void resumeObservation(Occupancy occupancy, std::uint32_t now);
   Occupancy captureTargets() const { return captureTargets_; }
-  Occupancy captureLandings() const { return captureLandings_; }
   void clearAttempt();
-  ConfirmationResult confirm(const Move* expected = nullptr, bool useSuggestedPromotion = false);
+  ConfirmationResult confirm(const Move* expected = nullptr, bool promotionOnly = false);
   bool selectPromotion(Promotion selection);
   bool resign(Color player);
   bool finish();
@@ -59,8 +58,8 @@ class GameController {
   Promotion selection_ = Promotion::None;
   GameEnd ending_{};
   std::size_t evidenceFrom_ = 0;
-  Occupancy briefLandings_ = 0;
-  Occupancy captureTargets_ = 0, captureLandings_ = 0;
+  Occupancy captureTargets_ = 0;
+  Move promotionPath_{};
 };
 
 }  // namespace chessboard

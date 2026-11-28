@@ -182,7 +182,7 @@ void replay(Frame& left, Frame& right, const BoardApp& app, unsigned age) {
     const int x = slide(age, 100, 740, 24, 184);
     const int jump = std::max(0, 16 - std::abs(x - 118) / 4);
     stage.piece(lane(x), 24 - jump/2, king);
-    stage.piece(lane(slide(age, 670, 420, 216, 144)), 24, tower);
+    stage.piece(lane(slide(age, rookMs, 420, 216, 144)), 24, tower);
   } else if (promo) {
     const int x = slide(age, 60, 760, 20, 180);
     const int gate = 145;
@@ -190,7 +190,11 @@ void replay(Frame& left, Frame& right, const BoardApp& app, unsigned age) {
       if ((y + age/35) % 9 < 5) { stage.pixel(gate, y); stage.pixel(gate+3, y); }
     }
     stage.piece(x, 23, x + 12 < gate ? pawn : shape);
-    if (age >= 590) stage.burst(gate, 30, age - 590);
+    if (capture) {
+      if (age < promotionHitMs) stage.piece(205, 23, silhouette(app.lastVictim()));
+      else stage.burst(212, 30, age - promotionHitMs);
+    }
+    if (age >= portalMs) stage.burst(gate, 30, age - portalMs);
   } else {
     const int x = slide(age, 70, 820, 16, 186);
     const int jump = std::max(0, 18 - std::abs(112 - x) / 4);
@@ -302,42 +306,73 @@ void render(Frame& left, Frame& right, const BoardApp& app, std::uint32_t now) {
     const auto targets = game.captureTargets();
     const auto raised = targets & ~observed;
     const auto source = firstIndex(expected & ~observed & ~targets);
-    const auto landed = game.captureLandings();
     const auto piece = source < 64 ? game.position().pieceAt(source) : Piece::Empty;
-    if (!raised && landed) sprite(left, 46, 12, silhouette(piece), 3);
-    else gesture(left, piece, raised != 0, now);
-    left.center(raised ? "RECOLOQUE" : landed ? "CONFIRME" : "ERGA NO DESTINO", 54);
-    header(right, "CONFIRA CAPTURA");
-    const auto options = raised ? raised : landed ? landed : targets;
+    gesture(left, piece, raised != 0, now);
+    left.center(raised ? "RECOLOQUE" : "ERGA NO DESTINO", 54);
+    const auto options = raised ? raised : targets;
     boardMap(right, observed, options, now);
     const auto others = options & (options - 1);
     auto hint = firstSquare(options);
     if (others) hint += (others & (others - 1)) ? " ..." : " " + firstSquare(others);
     right.text(hint.c_str(), 58, 23, others ? 1 : 2);
-    right.text("ENTER", 63, 50);
+    right.text("DESTINO", 62, 50);
+    return;
+  }
+  if (game.state() == GameState::AwaitingPromotion) {
+    const auto t = now % 1500;
+    const int x = slide(t, 100, 950, 4, 95);
+    Stage stage{left,right};
+    for (int y=6; y<48; ++y) {
+      const int arc = std::abs(27-y)/4;
+      stage.pixel(65+arc,y);
+      if ((y + now/55) % 9 < 4) stage.pixel(70+arc,y);
+    }
+    const uint16_t* shapes[] = {queen, tower, bishop, knight};
+    const auto choice = game.selectedPromotion();
+    const auto guided = app.suggestedMove().promotion;
+    const unsigned index = choice != Promotion::None ? unsigned(choice)-1 :
+                           guided != Promotion::None ? unsigned(guided)-1 : (now/1500)%4;
+    stage.piece(x, 19, x < 60 ? pawn : shapes[index]);
+    if (t >= 680) stage.burst(68, 29, t-680);
+    left.center("PROMOCAO", 54);
+    for (unsigned i=0; i<4; ++i) {
+      sprite(right, 4+32*i, 19, shapes[i]);
+      const char label[] = {"QRBN"[i], 0};
+      right.text(label, 11+32*i, 49);
+      if ((choice != Promotion::None || guided != Promotion::None) && i==index)
+        for (int dx=3;dx<26;++dx) right.dot(32*i+dx,59);
+    }
+    char prompt[] = "PRESSIONE Q";
+    prompt[9] = "QRBN"[index];
+    right.center(choice != Promotion::None ? "AGUARDE O POUSO" : guided != Promotion::None ? prompt : "ESCOLHA A PECA", 2);
     return;
   }
   const auto issue = app.issue();
   if (issue == ConfirmationStatus::NoLegalMatch || issue == ConfirmationStatus::UnexpectedMove ||
       issue == ConfirmationStatus::Incomplete || issue == ConfirmationStatus::Settling) {
-    const auto extra = observed & ~expected;
-    const auto missing = expected & ~observed;
-    const auto from = firstIndex(missing);
-    const auto target = app.suggestedMove().to;
-    const auto focus = target < 64 ? coordinate(target) : firstSquare(extra ? extra : missing);
-    gesture(left, from < 64 ? game.position().pieceAt(from) : Piece::Empty, !extra, now);
+    const Move& guided = app.suggestedMove();
+    const bool hasGuide = guided.from < 64;
+    const auto goal = hasGuide ? moveOccupancy(game.position(), expected, guided) : expected;
+    const auto extra = observed & ~goal;
+    const auto missing = goal & ~observed;
+    const auto focus = firstIndex(extra ? extra : missing);
+    const auto source = firstIndex(expected & ~observed);
+    const auto piece = extra && focus < 64 && game.position().pieceAt(focus) != Piece::Empty
+        ? game.position().pieceAt(focus) : source < 64 ? game.position().pieceAt(source) : Piece::Empty;
+    gesture(left, piece, !extra, now);
     left.center(issue == ConfirmationStatus::Settling ? "CENTRALIZE" :
-                issue == ConfirmationStatus::Incomplete ? (app.step() ? app.step()->cue : "COMPLETE O LANCE") : "AJUSTE A PECA", 55);
-    header(right, target < 64 ? "DESTINO PEDIDO" : "CASAS ALTERADAS");
-    boardMap(right, observed, (extra | missing) | (target < 64 ? Occupancy{1} << target : 0), now);
-    right.text(focus.c_str(), 67, 24, 2);
-    right.text("ENTER", 63, 49);
+                hasGuide && focus < 64 ? (extra ? "RETIRE" : "COLOQUE") :
+                issue == ConfirmationStatus::Incomplete ? "COMPLETE O LANCE" : "AJUSTE A PECA", 55);
+    header(right, hasGuide ? "PROXIMA ACAO" : "CASAS ALTERADAS");
+    boardMap(right, observed, extra | missing, now);
+    if (focus < 64) right.text(coordinate(focus).c_str(), 67, 24, 2);
+    right.text(app.confirming() ? "AGUARDE" : "ENTER", 63, 49);
     return;
   }
-  if (ply && observed == expected && game.state() != GameState::AwaitingPromotion) {
+  if (ply && observed == expected) {
     const bool check = game.positionStatus().inCheck;
     const bool mate = game.ending().reason == EndReason::Checkmate;
-    const unsigned moveTime = check ? 1150 : 1500;
+    const unsigned moveTime = replayMs(check);
     if (age < moveTime) {
       replay(left, right, app, age);
       return;
@@ -358,21 +393,14 @@ void render(Frame& left, Frame& right, const BoardApp& app, std::uint32_t now) {
     Stage stage{left,right};
     stage.burst(27, 30, now % 900);
     stage.burst(103, 35, (now + 400) % 900);
-    header(right, app.saved() ? "PGN SALVO" : "PGN PENDENTE");
+    if (!lesson) header(right, app.saved() ? "PGN SALVO" : "PGN PENDENTE");
     const char* result = end.result == GameResult::WhiteWin ? "1-0" : end.result == GameResult::BlackWin ?
                          "0-1" : end.result == GameResult::Draw ? "1/2-1/2" : "*";
     right.center(complete ? coordinate(app.lastMove().to).c_str() : result, 23, 2);
-    right.center(lesson ? "Repetir no PC" : "Nova mesa no PC", 53);
+    right.center(lesson ? "2: outra licao" : "Nova mesa no PC", 53);
     return;
   }
-  if (game.state() == GameState::AwaitingPromotion) {
-    header(left, "ULTIMA FILEIRA");
-    sprite(left, 30, 22, pawn); sprite(left, 74, 22, lesson ? tower : queen);
-    header(right, "PROMOCAO");
-    right.center(game.selectedPromotion() == Promotion::None ? "Q R B N" : "ENTER", 22, 2);
-    right.center(game.selectedPromotion() != Promotion::None ? "Confirme no PC" : lesson ? "Use promote R" : "Escolha no PC", 53);
-    return;
-  }
+
   const auto side = game.position().sideToMove();
   const char* color = side == Color::White ? "BRANCAS" : "PRETAS";
   if (const auto* step = app.step()) {
@@ -385,10 +413,16 @@ void render(Frame& left, Frame& right, const BoardApp& app, std::uint32_t now) {
     header(right, lesson->title);
     right.center(route(app.suggestedMove()).c_str(), 16, 2);
     right.center(step->cue, 39);
-    right.center(app.incomplete() ? "Complete o lance" : "Enter confirma", 54);
+    right.center(app.confirming() ? "Complete o gesto" : step->move.promotion != Promotion::None ? "Promova na mesa" : "Enter confirma", 54);
     return;
   }
-  header(left, game.positionStatus().inCheck ? "XEQUE" : "VEZ DE");
+  if (game.positionStatus().inCheck) header(left, "XEQUE");
+  else {
+    const int drift = (now / 100) % 16;
+    for (int x = -16; x < 144; x += 16) {
+      for (int i=0; i<5; ++i) { left.dot(x+drift+i, i+2); left.dot(x+drift+i, 10-i); }
+    }
+  }
   border(left, now / 85);
   const auto& name = record.playerName(side);
   const std::string player = app.computerMode() && side == Color::Black ? "MAQUINA" :
@@ -413,9 +447,13 @@ void render(Frame& left, Frame& right, const BoardApp& app, std::uint32_t now) {
       if (added) focus += ">" + firstSquare(added);
     } else focus = observed != expected ? "EM CURSO" : ply ? coordinate(app.lastMove().to) : "JOGUE";
   }
-  header(right, guided ? "MOVA NO QUADRO" : observed != expected ? "LEITURA DA MESA" : ply ? "ULTIMO DESTINO" : "TABULEIRO");
+  if (guided || observed != expected || ply)
+    header(right, guided ? "LANCE PEDIDO" : observed != expected ? "NA MESA" : "ULTIMO DESTINO");
+  else {
+    for (int i=0; i<8; ++i) sprite(right, 2+16*i, 2+(i+now/270)%2, pawn, 1);
+  }
   right.center(focus.c_str(), 22, focus.size() <= 8 ? 2 : 1);
-  right.center(app.incomplete() ? "Complete o lance" : "Enter confirma", 53);
+  right.center(app.confirming() ? "Complete o gesto" : "Enter confirma", 53);
 }
 
 } // namespace arcade

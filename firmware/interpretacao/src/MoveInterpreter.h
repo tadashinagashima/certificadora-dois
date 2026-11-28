@@ -18,14 +18,16 @@ enum class InterpretationStatus {
 
 struct InterpretationResult {
   InterpretationStatus status = InterpretationStatus::NoMove;
-  // Only Identified carries a complete, legal move.
+  // PromotionRequired carries the identified path.
   Move move{};
   Occupancy captureTargets = 0;
 };
 
+Occupancy moveOccupancy(const ChessAdapter& position, Occupancy initial, const Move& move);
+
 InterpretationResult interpretMove(const AttemptSnapshot& attempt,
                                    const ChessAdapter& position,
                                    Promotion selection = Promotion::None,
-                                   std::size_t evidenceFrom = 0, Occupancy briefLandings = 0);
+                                   std::size_t evidenceFrom = 0, const Move* expected = nullptr);
 
 }  // namespace chessboard

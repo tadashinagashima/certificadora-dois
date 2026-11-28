@@ -16,7 +16,6 @@ int main(int argc, char**) {
     const auto result = receiver.push(static_cast<char>(input));
     if (result == principal::LineReceiver::Result::Pending) continue;
     if (result == principal::LineReceiver::Result::Invalid) {
-      console.inputLost();
       std::printf("ERROR Line\n");
     } else {
       const auto output = console.command(receiver.line(), 0);

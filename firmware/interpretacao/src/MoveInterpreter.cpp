@@ -3,25 +3,47 @@
 namespace chessboard {
 namespace {
 
-bool readHistory(const AttemptSnapshot& attempt, std::size_t evidenceFrom, Occupancy& landed) {
+bool readHistory(const AttemptSnapshot& attempt, std::size_t evidenceFrom, Occupancy& landed, Occupancy& brief) {
   if (!attempt.reliable() || attempt.frameCount > attempt.frames.size()) return false;
   Occupancy occupied = attempt.initialOccupancy;
   const Occupancy origins = occupied & ~attempt.currentOccupancy;
   for (std::size_t i = 0; i < attempt.frameCount; ++i) {
     const auto& frame = attempt.frames[i];
     if ((frame.removed & frame.added) || (frame.removed & ~occupied) ||
-        (frame.added & occupied) || !(frame.removed | frame.added)) return false;
+        (frame.added & occupied) || (frame.brief & ~(occupied & attempt.initialOccupancy)) || !(frame.removed | frame.added | frame.brief)) return false;
     occupied = (occupied & ~frame.removed) | frame.added;
     if (i < evidenceFrom) continue;
     // Lifting the mover again or leaving a temporary square starts a new path.
-    if (frame.removed & (origins | ~attempt.initialOccupancy)) landed = 0;
-    if (!(occupied & origins)) landed |= frame.added;
+    if (frame.removed & (origins | ~attempt.initialOccupancy)) landed = brief = 0;
+    if (!(occupied & origins)) {
+      landed |= frame.added;
+      brief |= frame.brief;
+    }
   }
   return occupied == attempt.currentOccupancy;
 }
 
+// Each newly covered square needs its own mover already lifted. A capture
+// victim (including en passant) or either castling piece can be lifted first.
+bool partial(const Move& move, Occupancy initial,
+             Occupancy current, Occupancy final) {
+  const Occupancy source = Occupancy{1} << move.from, dest = Occupancy{1} << move.to;
+  const Occupancy removed = initial & ~current, added = current & ~initial;
+  const Occupancy removable = (initial & ~final) | (dest & initial);
+  if (!removed || (removed & ~removable) || (added & ~final) ||
+      ((added & dest) && !(removed & source))) return false;
+  const Occupancy otherLanding = added & ~dest;
+  if (otherLanding) {
+    const Occupancy rook = initial & ~final & ~source;
+    if (!(removed & rook)) return false;
+  }
+  return current != final;
+}
+
+}  // namespace
+
 // THC has already checked legality. Only the physical footprint is needed here.
-Occupancy endpoint(const ChessAdapter& position, Occupancy initial, const Move& move) {
+Occupancy moveOccupancy(const ChessAdapter& position, Occupancy initial, const Move& move) {
   const Occupancy dest = Occupancy{1} << move.to;
   Occupancy result = (initial & ~(Occupancy{1} << move.from)) | dest;
   const auto piece = position.pieceAt(move.from);
@@ -38,13 +60,11 @@ Occupancy endpoint(const ChessAdapter& position, Occupancy initial, const Move& 
   return result;
 }
 
-}  // namespace
-
 InterpretationResult interpretMove(const AttemptSnapshot& attempt,
                                    const ChessAdapter& position,
-                                   Promotion selection, std::size_t evidenceFrom, Occupancy briefLandings) {
-  Occupancy landed = 0;
-  if (!readHistory(attempt, evidenceFrom, landed)) return {InterpretationStatus::UnreliableInput, {}};
+                                   Promotion selection, std::size_t evidenceFrom, const Move* expected) {
+  Occupancy landed = 0, briefLandings = 0;
+  if (!readHistory(attempt, evidenceFrom, landed, briefLandings)) return {InterpretationStatus::UnreliableInput, {}};
   if (attempt.initialOccupancy != position.occupancy()) {
     return {InterpretationStatus::PositionMismatch, {}};
   }
@@ -57,25 +77,28 @@ InterpretationResult interpretMove(const AttemptSnapshot& attempt,
   const Occupancy missing = changed & attempt.initialOccupancy;
   Occupancy targets = 0;
   std::size_t matches = 0;
-  bool incomplete = false;
+  bool incomplete = false, guidedPartial = false;
   for (std::size_t i = 0; i < legal.count; ++i) {
     const Move move = legal.moves[i];
     const Occupancy source = Occupancy{1} << move.from;
     const Occupancy dest = Occupancy{1} << move.to;
-    const Occupancy final = endpoint(position, attempt.initialOccupancy, move);
+    const Occupancy final = moveOccupancy(position, attempt.initialOccupancy, move);
     if (final != attempt.currentOccupancy) {
-      // Any subset can be a gesture in progress, including the rook moving
-      // first or an en passant victim removed before the attacking pawn.
-      const Occupancy footprint = (final ^ attempt.initialOccupancy) | dest;
-      if (!(changed & ~footprint)) incomplete = true;
+      if (partial(move, attempt.initialOccupancy, attempt.currentOccupancy, final)) {
+        incomplete = true;
+        if (expected && move.from == expected->from && move.to == expected->to)
+          guidedPartial = true;
+      }
       continue;
     }
     if (!(source & missing)) continue;
     legal.moves[matches++] = move;
     targets |= dest;
   }
+  if (guidedPartial && !(targets & landed & attempt.initialOccupancy))
+    return {InterpretationStatus::Incomplete, {}};
   if (!matches)
-    return {incomplete ? InterpretationStatus::Incomplete : InterpretationStatus::NoLegalMatch, {}};
+    return {(!expected && incomplete) ? InterpretationStatus::Incomplete : InterpretationStatus::NoLegalMatch, {}};
 
   if (targets & attempt.initialOccupancy) {
     // The final occupancy of a normal capture only identifies the origin.
@@ -97,7 +120,7 @@ InterpretationResult interpretMove(const AttemptSnapshot& attempt,
     if (move.promotion == selection) chosen = move;
   }
   if (path.promotion != Promotion::None && selection == Promotion::None)
-    return {InterpretationStatus::PromotionRequired, {}};
+    return {InterpretationStatus::PromotionRequired, path};
   if (chosen.from == kInvalidSquare) return {InterpretationStatus::NoLegalMatch, {}};
   return {InterpretationStatus::Identified, chosen};
 }

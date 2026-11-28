@@ -31,8 +31,8 @@ HELP = """Comandos de partida
   tutorial          Escolhe roque, promoção ou en passant.
   repetir           Reinicia a montagem da lição atual.
   nomes             Escolhe os nomes exibidos no letreiro do OLED.
-  new               Inicia outra partida e descarta a posição ativa.
-  promote Q|R|B|N   Escolhe a peça da promoção. Enter conclui o lance.
+  new               Abre uma partida após encerrar e salvar a anterior.
+  Q / R / B / N     Uma tecla escolhe e conclui a promoção.
   finish            Encerra e salva o PGN.
   resign white|black  Registra abandono das brancas ou pretas e salva.
   status / pgn      Consulta os sensores e a posição / exibe o registro.
@@ -44,24 +44,24 @@ HELP = """Comandos de partida
   ajuda / sair      Mostra esta ajuda / fecha o terminal."""
 
 HINTS = {
-    "CONFIRM UnexpectedPromotion": "Coloque a peça indicada e pressione Enter para escolher a promoção novamente.",
-    "CONFIRM VerifyCapture": "Levante e recoloque a peça que capturou na casa final. Depois pressione Enter.",
-    "CONFIRM Incomplete": "Complete o movimento na mesa e pressione Enter novamente.",
-    "CONFIRM Settling": "A leitura ainda oscila. Centralize as peças e pressione Enter novamente.",
+    "CONFIRM UnexpectedPromotion": "Pressione a letra da peça pedida.",
+    "CONFIRM VerifyCapture": "Levante e recoloque a peça que capturou na casa final.",
+    "CONFIRM Incomplete": "Complete o movimento na mesa.",
+    "CONFIRM Settling": "A leitura ainda oscila. Centralize as peças. A confirmação está pendente.",
     "CONFIRM Accepted": "Lance aceito.",
     "CONFIRM UnexpectedMove": "Ajuste as peças para o lance indicado e confirme novamente.",
     "CONFIRM NoMove": "Nenhum movimento detectado.",
-    "CONFIRM PromotionRequired": "Escolha a peça com promote Q, R, B ou N.",
+    "CONFIRM PromotionRequired": "Pressione Q, R, B ou N.",
     "CONFIRM UnreliableInput": "Aguarde os sensores e reponha a última posição aceita.",
     "CONFIRM NoLegalMatch": "Lance inválido. Corrija diretamente na mesa e pressione Enter.",
     "CONFIRM Ambiguous": "Movimento inconclusivo. Ajuste as peças e confirme novamente.",
     "CONFIRM PositionMismatch": "Reponha as peças na última posição aceita.",
     "ERROR SavePending": "Use save antes de iniciar outra partida.",
     "ERROR Command": "Comando desconhecido. Digite ajuda para ver as opções.",
-    "ERROR ActiveGame": "Use finish para salvar esta partida antes de abrir uma lição.",
+    "ERROR ActiveGame": "Use finish para salvar esta partida antes de abrir outra mesa.",
     "ERROR Tutorial": "Escolha tutorial roque, tutorial promocao ou tutorial en-passant.",
     "ERROR OledBus": "Falha ao iniciar Wire1. Consulte tecnico para verificar as telas.",
-    "ERROR Promotion": "Mova o peão, pressione Enter e então selecione Q, R, B ou N.",
+    "ERROR Promotion": "Leve o peão à última fileira e pressione Q, R, B ou N.",
     "ERROR PlayerName": "Use até 24 letras, números, espaços, pontos, apóstrofos ou hífens.",
     "CONFIRM GameFinished": "A partida terminou. Use new para começar outra.",
     "CONFIRM ApplyFailed": "Falha ao aplicar o lance. Consulte o diagnóstico com tecnico.",
@@ -121,7 +121,7 @@ def show_help():
 
 
 def show_squares(occupancy, setup=False):
-    fields = dict(item.split("=") for item in occupancy.split())
+    fields = dict(item.split("=", 1) for item in occupancy.split())
     if fields["available"] != "1":
         print(colored("Sensores indisponíveis. Confira o tabuleiro e consulte a posição novamente.", YELLOW))
         return
@@ -138,8 +138,8 @@ def show_squares(occupancy, setup=False):
 def show_position(lines, notice=""):
     sections = dict(line.split(" ", 1) for line in lines if " " in line)
     state, _, details = sections["STATE"].partition(" ")
-    flags = dict(item.split("=") for item in details.split())
-    io = dict(item.split("=") for item in sections["IO"].split())
+    flags = dict(item.split("=", 1) for item in details.split())
+    io = dict(item.split("=", 1) for item in sections["IO"].split())
     position, turn, *_, number = sections["FEN"].split()
     cpu = sections.get("MODE") == "cpu"
     lesson_info = sections.get("LESSON", "").split()
@@ -160,14 +160,16 @@ def show_position(lines, notice=""):
     if state == "AwaitingCapture":
         targets = sections.get("CAPTURE", "").upper().split()
         rail += [colored("CONFIRA A CAPTURA", YELLOW), "Erga e recoloque a peça no destino.",
-                 " ".join(targets) + "   ·   Enter confirma."]
+                 " ".join(targets)]
     elif state == "Finished":
         reason, result = sections["ENDING"].split()
         endings = {"Manual": "Encerramento manual", "Checkmate": "Xeque-mate", "Stalemate": "Afogamento",
                    "InsufficientMaterial": "Material insuficiente", "Resignation": "Abandono"}
         complete = lesson and flags["plies"] == lesson_info[1]
         rail += [colored("Lição concluída" if complete else endings.get(reason, reason), GREEN),
-                 result.removeprefix("result="), "PGN salvo" if io["saved"] == "1" else "PGN pendente"]
+                 result.removeprefix("result=")]
+        if not lesson:
+            rail.append("PGN salvo" if io["saved"] == "1" else "PGN pendente")
         if lesson:
             rail.append("Use repetir ou escolha outra lição.")
     elif state == "AwaitingPosition":
@@ -180,17 +182,20 @@ def show_position(lines, notice=""):
     elif state == "AwaitingPromotion":
         rail += [colored("PROMOÇÃO", YELLOW)]
         if flags["promotion"] == "None":
-            rail.append("Digite promote R." if lesson else "Digite promote Q, R, B ou N.")
+            target = sections.get("TARGET", sections.get("CPU", ""))
+            rail.append(f"Pressione {target[-1]}." if "=" in target else "Pressione Q, R, B ou N.")
         else:
-            rail.append(f"Seleção: {flags['promotion']}   ·   Enter confirma.")
+            rail.append(f"Seleção: {flags['promotion']}   ·   Aguardando o pouso.")
     elif "CORRECT" in sections:
         rail += [colored("CORRIJA NA MESA", RED), move.replace(">", " → ") if move else "Ajuste a peça. Enter confirma."]
+    elif io.get("pending") == "1":
+        rail += ["Complete o gesto na mesa."]
     elif move:
         heading = f"PASSO {int(flags['plies']) + 1} DE {lesson_info[1]}" if lesson else "RESPOSTA DA MÁQUINA"
         rail += [colored(heading, CYAN), colored(move.replace(">", " → "), YELLOW)]
         if "CUE" in sections:
             rail.append(sections["CUE"])
-        rail.append("Complete o gesto e pressione Enter.")
+        rail.append("Escolha a peça ao chegar." if "=" in move else "Complete o gesto e pressione Enter.")
     else:
         rail += ["SUA JOGADA", "Mova as peças. Enter confirma."]
     if io["check"] == "1" and state != "Finished":
@@ -330,42 +335,70 @@ def save_pending(send, notification, directory):
     return True
 
 
-def live_command(refresh):
-    """Poll the board while the interactive console waits for a command."""
-    prompt = colored("xadrez> ", CYAN)
+@contextmanager
+def console_keys():
+    if os.name == "nt":
+        import msvcrt
+        def read():
+            if not msvcrt.kbhit():
+                time.sleep(0.03)
+                return ""
+            key = msvcrt.getwch()
+            if key in ("\x00", "\xe0"):
+                msvcrt.getwch()
+                return ""
+            return key
+        yield read
+    else:
+        import select
+        import termios
+        import tty
+        fd = sys.stdin.fileno()
+        original = termios.tcgetattr(fd)
+        try:
+            import codecs
+            decoder = codecs.getincrementaldecoder(sys.stdin.encoding or "utf-8")(errors="replace")
+            tty.setcbreak(fd)
+            def read():
+                if not select.select([fd], [], [], 0.05)[0]:
+                    return ""
+                char = os.read(fd, 1)
+                if not char:
+                    raise EOFError
+                return decoder.decode(char)
+            yield read
+        finally:
+            termios.tcsetattr(fd, termios.TCSADRAIN, original)
+
+
+def live_command(refresh, shortcut, prompt="xadrez> "):
     typed = ""
+    prompt = colored(prompt, CYAN)
     print(prompt, end="", flush=True)
     next_refresh = time.monotonic() + 0.4
-    while True:
-        if os.name == "nt":
-            import msvcrt
-            if msvcrt.kbhit():
-                key = msvcrt.getwch()
-                if key in ("\x00", "\xe0"):
-                    msvcrt.getwch()
-                elif key == "\r":
-                    print()
-                    return typed
-                elif key == "\x1a" and not typed:
-                    raise EOFError
-                elif key == "\x03":
-                    raise KeyboardInterrupt
-                elif key == "\b" and typed:
-                    typed = typed[:-1]
-                    print("\b \b", end="", flush=True)
-                elif key.isprintable():
-                    typed += key
-                    print(key, end="", flush=True)
-            else:
-                time.sleep(0.03)
-        else:
-            import select
-            if select.select([sys.stdin], [], [], 0.1)[0]:
-                return input()
-        if time.monotonic() >= next_refresh:
-            if refresh():
-                print(prompt + typed, end="", flush=True)
-            next_refresh = time.monotonic() + 0.4
+    with console_keys() as read:
+        while True:
+            key = read()
+            if key in ("\r", "\n"):
+                print()
+                return typed
+            if key in ("\x04", "\x1a") and not typed:
+                raise EOFError
+            if key == "\x03":
+                raise KeyboardInterrupt
+            if key in ("\b", "\x7f") and typed:
+                typed = typed[:-1]
+                print("\b \b", end="", flush=True)
+            elif key and key.isprintable():
+                if not typed and shortcut(key):
+                    print(key)
+                    return key
+                typed += key
+                print(key, end="", flush=True)
+            if time.monotonic() >= next_refresh:
+                if refresh():
+                    print(prompt + typed, end="", flush=True)
+                next_refresh = time.monotonic() + 0.4
 
 
 def choose_lesson(interactive):
@@ -373,7 +406,7 @@ def choose_lesson(interactive):
     for index, (key, (title, _)) in enumerate(LESSONS.items(), 1):
         print(f"  [{index}] {title:<12}  tutorial {key}")
     if interactive:
-        choice = input("Número ou nome · Enter volta > ").strip().lower()
+        choice = live_command(lambda: False, lambda k: k in "123", "Número ou nome · Enter volta > ").strip().lower()
         aliases = dict(zip(("1", "2", "3"), LESSONS))
         if choice == "promoção":
             choice = "promocao"
@@ -416,6 +449,7 @@ def interact(writer, reader, args):
             # Ignore blinking indicators and intermediate lifts while a move is in flight.
             key = tuple(line.split(" frames=")[0] for line in lines
                         if line.startswith(("STATE ", "FEN ", "CPU ", "MODE ", "WHITE_NAME ", "BLACK_NAME ", "OLED", "LESSON ", "RESTORE ", "TARGET ", "CUE ", "CAPTURE ", "CORRECT ")))
+            key += (next((field for line in lines if line.startswith("IO ") for field in line.split() if field.startswith("pending=")), ""),)
             if any(line.startswith("STATE AwaitingPosition") for line in lines):
                 key += tuple(line for line in lines if line.startswith("OCC "))
             if changes_only and key == last_panel and not (offer and save_offered):
@@ -427,7 +461,9 @@ def interact(writer, reader, args):
                 notice = "PGN pendente. Use pasta CAMINHO e save."
             show_position(lines, receipt or notice)
             print()
-            print(colored("[Enter] Confirmar", CYAN) + "   [1] Posição   [2] Tutorial   [3] PGN   [?] Ajuda")
+            playing = any(line.startswith("STATE Tracking ") for line in lines)
+            action = "[Enter] Confirmar   " if playing and "pending=1" not in key else ""
+            print(colored(action, CYAN) + "[1] Posição   [2] Tutorial   [3] PGN   [4] Máquina   [5] Local   [6] Nomes   [?] Ajuda")
         for line in lines:
             if interactive and command == "pgn" and line in ("PGN_BEGIN", "PGN_END"):
                 if line == "PGN_BEGIN":
@@ -459,32 +495,23 @@ def interact(writer, reader, args):
                     break
                 print(colored(HINTS["ERROR PlayerName"], YELLOW))
 
-    initial = execute("status")  # Também recupera PGNs pendentes.
-    fresh = any(line.startswith("STATE ") and " plies=0 " in line and " record_finished=0 " in line for line in initial)
-    if interactive and fresh and "MODE cpu" not in initial and "MODE tutorial" not in initial and not any(
-            line.startswith(("WHITE_NAME ", "BLACK_NAME ")) for line in initial):
-        try:
-            mode = input("Começar: [Enter] Dois jogadores   [2] Tutorial   [4] Máquina > ").strip()
-            while mode not in ("", "5", "4", "2"):
-                mode = input("Use Enter, 2, 4 ou 5 > ").strip()
-        except EOFError:
-            return 0
-        if mode == "2":
-            try:
-                command = choose_lesson(True)
-            except EOFError:
-                return 0
-            if command:
-                execute(command)
-        elif mode == "4":
-            execute("mode cpu")
-        else:
-            ask_names()
-        execute("status")
+    execute("status")  # Também recupera PGNs pendentes.
+    def refresh():
+        if args.sim:
+            send("wait 400")
+        return execute("status", changes_only=True, save_offered=not pending)
+
+    def shortcut(key):
+        if key in "123456?":
+            return True
+        if key in "QRBNqrbn":
+            return any(line.startswith("STATE AwaitingPromotion ") for line in send("status"))
+        return False
+
     while True:
         try:
-            if interactive and args.port:
-                command = live_command(lambda: execute("status", changes_only=True, save_offered=not pending))
+            if interactive:
+                command = live_command(refresh, shortcut)
             else:
                 command = input(colored("xadrez> ", CYAN))
             command = command.strip()
@@ -519,9 +546,6 @@ def interact(writer, reader, args):
             print("A confirmação de gravação é enviada automaticamente.")
         elif command and len(command) <= 96 and command.isascii() and command.isprintable():
             reply = execute(command)
-            if interactive and reply and reply[0].startswith("OK") and (
-                    command == "mode local" or (command == "new" and "MODE cpu" not in send("status"))):
-                ask_names()
             verb = command.split()[0]
             if interactive and verb in ("confirm", "sync", "lift", "place", "observe", "interrupt", "wait",
                                         "new", "mode", "tutorial", "promote", "finish", "resign", "save", "oled"):

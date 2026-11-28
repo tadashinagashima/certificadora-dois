@@ -18,7 +18,7 @@ A1 usa identificadores **L1…L15 e R1…R15**, definidos neste projeto de cima 
 | --- | --- | --- | --- |
 | Wire · SDA / SCL do MCP | 21 / 22 | R5 / R2 | 100 kHz, pull-ups existentes a 3,3 V |
 | Wire1 · SDA / SCL dos OLEDs | 32 / 33 | L6 / L7 | 100 ou 400 kHz, pull-ups integrados nos módulos |
-| LEDs verde / amarelo / vermelho | 25 / 26 / 27 | L8 / L9 / L10 | Ativos HIGH, 1 kΩ por LED |
+| LEDs verde / amarelo / vermelho | 25 / 26 / 27 | L8 / L9 / L10 | Ativos HIGH, 100 Ω / 100 Ω / 1 kΩ |
 | Alto-falante de headset | 23 | R1 | PWM, 330 Ω em série, retorno a GND |
 | RESET MCP | 14 | L11 | Open-drain, pull-up externo de 10 kΩ |
 | Alimentação dos periféricos | — | R15 | Saída 3V3 da placa |
@@ -69,7 +69,14 @@ Com o fio de SCL substituído, a placa respondeu nos dois endereços em quatro j
 
 #### Indicadores e alto-falante
 
-Cada GPIO alimenta um resistor de 1 kΩ em série com o ânodo do LED. O cátodo vai ao GND comum. Verde (D65/R7) indica mesa pronta ou PGN salvo, amarelo (D66/R8) indica estabilização, conferência, promoção ou gravação pendente, e vermelho (D67/R9) indica montagem, falha ou correção.
+Cada GPIO alimenta o ânodo do LED pelo respectivo resistor. O cátodo vai ao GND comum. Verde (D65/R7) indica mesa pronta ou PGN salvo, amarelo (D66/R8) indica estabilização, conferência, promoção ou gravação pendente, e vermelho (D67/R9) indica montagem, falha ou correção.
+
+| LED | Resistor | Tensão no resistor | Tensão no LED | Corrente |
+| --- | ---: | ---: | ---: | ---: |
+| Verde / amarelo, reaproveitados | 100 Ω | 0,932 V | ≈ 2,1 V | 9,32 mA |
+| Vermelho | 1 kΩ | 1,42 V | 1,84 V | 1,42 mA |
+
+As medidas da montagem dão luminosidades visualmente semelhantes nos três indicadores.
 
 O transdutor passivo LS1, reaproveitado de headset, tem resistência medida de **32,6 Ω**. O circuito é GPIO23/R1 da DevKit → resistor R10 de **330 Ω** → LS1 → GND. Com 3,3 V, a estimativa resistiva do pico é 9,1 mA. O PWM usa onda quadrada de 50% durante cada nota e duty zero entre efeitos. O comando `t` do diagnóstico combina cada cor com um motivo curto para conferir associação, volume à distância de jogo e silêncio em repouso. Na bancada, os três motivos foram distinguíveis. A aplicação reportou duty 511 durante a nota e zero no repouso, na escala de 10 bits do LEDC.
 

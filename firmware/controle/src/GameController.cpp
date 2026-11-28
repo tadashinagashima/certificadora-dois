@@ -13,31 +13,30 @@ void GameController::reset() {
 void GameController::clearAttempt() {
   tracker_.discardAttempt();
   evidenceFrom_ = 0;
-  briefLandings_ = captureTargets_ = 0;
-  if (state_ == GameState::AwaitingCapture) state_ = GameState::Tracking;
+  captureTargets_ = 0;
+  promotionPath_ = {};
+  selection_ = Promotion::None;
+  if (state_ == GameState::AwaitingCapture || state_ == GameState::AwaitingPromotion)
+    state_ = GameState::Tracking;
 }
 
 void GameController::observe(Occupancy occupancy, std::uint32_t timestampMs, Occupancy briefLandings) {
   if (state_ == GameState::Finished) return;
 
-  const Occupancy previous = tracker_.currentOccupancy();
-  const Occupancy official = position_.occupancy();
-  if ((previous & ~occupancy & ~official) || occupancy == official) briefLandings_ = 0;
-  if (official & ~occupancy) briefLandings_ |= briefLandings;
-  if (state_ == GameState::AwaitingCapture)
-    captureLandings_ |= occupancy & ~previous & captureTargets_;
-  if (state_ == GameState::AwaitingPromotion && occupancy != previous) {
+  const Occupancy changed = tracker_.currentOccupancy() ^ occupancy;
+  const Occupancy allowed = state_ == GameState::AwaitingCapture ? captureTargets_ :
+      state_ == GameState::AwaitingPromotion ? Occupancy{1} << promotionPath_.to : 0;
+  if (allowed && (changed & ~allowed)) {
     evidenceFrom_ = tracker_.snapshot().frameCount;
-    briefLandings_ = 0;
-    captureTargets_ = 0;
-    selection_ = Promotion::None;
     state_ = GameState::Tracking;
+    captureTargets_ = 0;
+    promotionPath_ = {};
+    selection_ = Promotion::None;
   }
-  tracker_.observe(occupancy, timestampMs);
+  tracker_.observe(occupancy, timestampMs, briefLandings);
 
   if (state_ == GameState::AwaitingPosition &&
       occupancy == position_.occupancy()) {
-    captureTargets_ = 0;
     clearAttempt();
     state_ = GameState::Tracking;
   }
@@ -48,7 +47,7 @@ void GameController::resumeObservation(Occupancy occupancy, std::uint32_t now) {
   if (state_ != GameState::AwaitingPosition && state_ != GameState::Finished) {
     tracker_ = MoveTracker{};
     evidenceFrom_ = 0;
-    briefLandings_ = 0;
+    promotionPath_ = {};
     tracker_.observe(position_.occupancy(), now);
     selection_ = Promotion::None;
     captureTargets_ = 0;
@@ -65,101 +64,75 @@ void GameController::markInputInterrupted() {
   state_ = GameState::AwaitingPosition;
 }
 
-ConfirmationResult GameController::confirm(const Move* expected, bool useSuggestedPromotion) {
+ConfirmationResult GameController::confirm(const Move* expected, bool promotionOnly) {
   if (state_ == GameState::Finished) return {ConfirmationStatus::GameFinished, {}};
-
   auto snapshot = tracker_.snapshot();
-  if (state_ == GameState::AwaitingPosition) {
-    return {snapshot.reliable() ? ConfirmationStatus::PositionMismatch
-                                : ConfirmationStatus::UnreliableInput, {}};
-  }
-
+  if (state_ == GameState::AwaitingPosition)
+    return {snapshot.reliable() ? ConfirmationStatus::PositionMismatch : ConfirmationStatus::UnreliableInput, {}};
   if (snapshot.historyOverflow && !snapshot.inputInterrupted && snapshot.readingAvailable) {
     resumeObservation(snapshot.currentOccupancy, 0);
     snapshot = tracker_.snapshot();
   }
-  const auto piece = expected && selection_ == Promotion::None ? expected->promotion : selection_;
-  const auto interpretation = interpretMove(snapshot, position_, piece, evidenceFrom_, briefLandings_);
-  ConfirmationStatus failure = ConfirmationStatus::ApplyFailed;
-  switch (interpretation.status) {
-    case InterpretationStatus::Identified:
-      if (expected && expected->from == interpretation.move.from && expected->to == interpretation.move.to &&
-          expected->promotion != interpretation.move.promotion) {
-        selection_ = Promotion::None;
-        state_ = GameState::AwaitingPromotion;
-        return {ConfirmationStatus::UnexpectedPromotion, {}};
-      }
-      if (expected && (expected->from != interpretation.move.from || expected->to != interpretation.move.to)) {
-        // In a guided castle the rook alone can also be an ordinary legal move.
-        const auto king = position_.pieceAt(expected->from);
-        const int delta = int(expected->to) - int(expected->from);
-        if ((king == Piece::WhiteKing || king == Piece::BlackKing) && (delta == 2 || delta == -2)) {
-          const int rank = expected->from & 56;
-          if (interpretation.move.from == rank + (delta == 2 ? 7 : 0) &&
-              interpretation.move.to == rank + (delta == 2 ? 5 : 3))
-            return {ConfirmationStatus::Incomplete, {}};
-        }
-        failure = ConfirmationStatus::UnexpectedMove;
-        break;
-      }
-      if (interpretation.move.promotion != Promotion::None && selection_ == Promotion::None &&
-          !useSuggestedPromotion) {
-        state_ = GameState::AwaitingPromotion;
-        return {ConfirmationStatus::PromotionRequired, {}};
-      }
-      if (position_.apply(interpretation.move)) {
-        captureTargets_ = 0;
-        clearAttempt();
-        selection_ = Promotion::None;
-        state_ = GameState::Tracking;
-        checkAutomaticEnd();
-        return {ConfirmationStatus::Accepted, interpretation.move};
-      }
-      break;
-    case InterpretationStatus::NoMove:
-      clearAttempt();
-      selection_ = Promotion::None;
-      state_ = GameState::Tracking;
-      return {ConfirmationStatus::NoMove, {}};
-    case InterpretationStatus::PromotionRequired:
-      if (expected && expected->promotion == Promotion::None) {
-        failure = ConfirmationStatus::UnexpectedMove;
-        break;
-      }
-      state_ = GameState::AwaitingPromotion;
-      return {ConfirmationStatus::PromotionRequired, {}};
-    case InterpretationStatus::NoLegalMatch:
-      failure = ConfirmationStatus::NoLegalMatch;
-      break;
-    case InterpretationStatus::Incomplete:
-      evidenceFrom_ = snapshot.frameCount;
-      briefLandings_ = 0;
-      return {ConfirmationStatus::Incomplete, {}};
-    case InterpretationStatus::Ambiguous:
-      if (interpretation.captureTargets) {
-        evidenceFrom_ = snapshot.frameCount;
-        briefLandings_ = 0;
-        captureLandings_ = 0;
-        captureTargets_ = interpretation.captureTargets;
-        state_ = GameState::AwaitingCapture;
-        return {ConfirmationStatus::VerifyCapture, {}};
-      }
-      failure = ConfirmationStatus::Ambiguous;
-      break;
-    case InterpretationStatus::UnreliableInput:
-      failure = ConfirmationStatus::UnreliableInput;
-      break;
-    case InterpretationStatus::PositionMismatch:
-      failure = ConfirmationStatus::PositionMismatch;
-      break;
+  if (state_ == GameState::AwaitingPromotion &&
+      !(snapshot.currentOccupancy & (Occupancy{1} << promotionPath_.to)))
+    return {ConfirmationStatus::Incomplete, {}};
+  const auto result = interpretMove(snapshot, position_, selection_, evidenceFrom_, expected);
+  using I = InterpretationStatus;
+  using C = ConfirmationStatus;
+  if (promotionOnly) {
+    const bool identified = result.status == I::PromotionRequired &&
+        (!expected || (expected->from == result.move.from && expected->to == result.move.to));
+    // An occupied back-rank destination can hide a promotion capture. The
+    // prompt only requests a witness; the ordinary capture rules still apply.
+    const bool capture = result.status == I::Ambiguous && result.captureTargets &&
+        (!expected || (expected->promotion != Promotion::None &&
+                       (result.captureTargets & (Occupancy{1} << expected->to))));
+    if (!identified && !capture) return {C::NoMove, {}};
   }
-
-  evidenceFrom_ = snapshot.frameCount;
-  briefLandings_ = captureTargets_ = 0;
+  switch (result.status) {
+    case I::NoMove:
+      clearAttempt();
+      return {C::NoMove, {}};
+    case I::Incomplete: return {C::Incomplete, {}};
+    case I::Ambiguous:
+      if (result.captureTargets) {
+        evidenceFrom_ = snapshot.frameCount;
+        captureTargets_ = result.captureTargets;
+        state_ = GameState::AwaitingCapture;
+        return {C::VerifyCapture, {}};
+      }
+      break;
+    case I::Identified:
+    case I::PromotionRequired: {
+      const auto move = result.move;
+      if (expected && (expected->from != move.from || expected->to != move.to)) break;
+      captureTargets_ = 0;
+      if (result.status == I::PromotionRequired ||
+          (expected && expected->promotion != move.promotion)) {
+        promotionPath_ = move;
+        selection_ = Promotion::None;
+        state_ = GameState::AwaitingPromotion;
+        return {result.status == I::PromotionRequired ? C::PromotionRequired : C::UnexpectedPromotion, {}};
+      }
+      if (!position_.apply(move)) { markInputInterrupted(); return {C::ApplyFailed, {}}; }
+      clearAttempt();
+      state_ = GameState::Tracking;
+      checkAutomaticEnd();
+      return {C::Accepted, move};
+    }
+    case I::NoLegalMatch: break;
+    case I::PositionMismatch:
+    case I::UnreliableInput:
+      markInputInterrupted();
+      return {result.status == I::PositionMismatch ? C::PositionMismatch : C::UnreliableInput, {}};
+  }
+  captureTargets_ = 0;
   selection_ = Promotion::None;
-  state_ = (failure == ConfirmationStatus::UnreliableInput || failure == ConfirmationStatus::PositionMismatch ||
-            failure == ConfirmationStatus::ApplyFailed) ? GameState::AwaitingPosition : GameState::Tracking;
-  return {failure, {}};
+  promotionPath_ = {};
+  evidenceFrom_ = snapshot.frameCount;
+  state_ = GameState::Tracking;
+  return {result.status == I::Identified || result.status == I::PromotionRequired ? C::UnexpectedMove :
+          result.status == I::Ambiguous ? C::Ambiguous : C::NoLegalMatch, {}};
 }
 
 bool GameController::selectPromotion(Promotion selection) {

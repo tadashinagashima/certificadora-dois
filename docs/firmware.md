@@ -33,18 +33,18 @@ Feche outros monitores que ocupem a porta. O ambiente PlatformIO já contém pyS
 
 ## Operar pelo terminal
 
-Na abertura, Enter escolhe dois jogadores, 4 escolhe máquina e 2 abre a lista de tutoriais. No modo local, informe os nomes das brancas e pretas ou pressione Enter para usar as cores. Os nomes seguem para o PGN e o letreiro. A fonte do OLED aceita até 24 caracteres ASCII. O terminal simplifica acentos.
+O terminal abre na posição e na modalidade atuais. Os atalhos numéricos respondem a uma tecla. Use 4 para máquina, 5 para dois jogadores ou 2 seguido do número da lição para um tutorial. A tecla 6 permite editar os nomes a qualquer momento durante a partida. O letreiro e o PGN usam esses nomes. Cada nome aceita até 24 caracteres ASCII e o terminal simplifica acentos.
 
 Monte a posição desenhada com A1 embaixo à esquerda. R, D, T, B, C e P representam rei, dama, torre, bispo, cavalo e peão. Maiúsculas são brancas. A placa reconhece a ocupação inicial e indica prontidão em verde quando os LEDs estão instalados. A cor e a identidade das peças devem ser conferidas por quem as monta.
 
-**Mova as peças e confirme com Enter.** No roque, termine o movimento do rei e da torre. No en passant, retire também o peão ultrapassado. Na promoção, substitua o peão pela peça desejada, pressione Enter, escolha `promote Q`, `promote R`, `promote B` ou `promote N` e confirme novamente.
+**Mova as peças e confirme com Enter.** No roque, termine o movimento do rei e da torre. No en passant, retire também o peão ultrapassado. A chegada de um peão à última fileira abre a escolha de promoção. Substitua-o e pressione **Q** (dama), **R** (torre), **B** (bispo) ou **N** (cavalo). A tecla pode ser minúscula. Se escolher enquanto a casa estiver vazia, o sistema guarda a escolha até o pouso estável.
 
 | Mensagem | Ação na mesa |
 | --- | --- |
 | **Corrija na mesa** | Ajuste a peça onde ela estiver e confirme novamente. Em máquina ou tutorial, execute o destino indicado. |
-| **Complete o movimento** | Termine o gesto que começou e pressione Enter. |
-| **A leitura ainda oscila** | Centralize as peças, aguarde a estabilização e confirme novamente. |
-| **Confira a captura** | Erga a peça que capturou, deixe a casa livre por um instante e recoloque-a no mesmo destino. Pressione Enter. Os OLEDs indicam o gesto e destacam os destinos possíveis no mapa. Você também pode corrigir a origem ou o destino e confirmar a nova configuração. |
+| **Complete o movimento** | Termine o gesto. A confirmação já está pendente. |
+| **A leitura ainda oscila** | Centralize as peças. A confirmação prossegue quando a leitura estabilizar. |
+| **Confira a captura** | Erga a peça que capturou, deixe a casa livre por um instante e recoloque-a no mesmo destino. O sistema reavalia após o pouso. Os OLEDs indicam o gesto e destacam os destinos possíveis no mapa. Você também pode ajustar o destino diretamente. Voltar à posição oficial cancela a tentativa. |
 | **Reponha a posição** | Após perda de leitura, refaça a última posição aceita, inclusive a peça capturada. O terminal mostra as divergências. Aguarde o verde antes de tentar outro lance. |
 
 | Comando no terminal | Efeito |
@@ -55,28 +55,28 @@ Monte a posição desenhada com A1 embaixo à esquerda. R, D, T, B, C e P repres
 | 6 / `nomes` | Edita os nomes dos jogadores. |
 | 2 / `tutorial` | Lista as lições. Também aceita `tutorial roque`, `tutorial promocao` e `tutorial en-passant`. |
 | `repetir` | Remonta a lição atual do primeiro passo. No protocolo, `tutorial restart`. |
-| `new` | Inicia outra partida e descarta a posição ativa. |
+| `new` | Abre outra partida. Se a atual tiver lances, encerre-a e aguarde a gravação do PGN. |
 | `finish` / `resign white` / `resign black` | Encerra com `*` ou registra abandono e oferece o PGN ao computador. |
 | `pasta CAMINHO` / `save` | Corrige o destino local e repete a gravação pendente. O arquivo pendente deve ser salvo antes de trocar de sessão. |
 | `oled 100` / `oled 400` | Na placa, seleciona a frequência de Wire1 em kHz. O boot começa em 100 kHz. |
 | `metrics` | Na placa, consulta memória, varreduras completas e falhas, mudanças brutas, maior intervalo entre duas leituras completas, pares de buffers enviados e estado do PWM. |
 | `?` / `sair` | Mostra a ajuda ou fecha a conexão. |
 
-A máquina escolhe um lance com `ChessEvaluation::GenLegalMoveListSorted` da THC. Execute a origem entre colchetes e o destino entre parênteses, incluindo a retirada da peça adversária se houver captura. Se a sugestão incluir promoção, use a peça anunciada. Enter confirma a resposta física. A lição de promoção pede também a escolha explícita da peça.
+A máquina escolhe um lance com `ChessEvaluation::GenLegalMoveListSorted` da THC. Execute a origem entre colchetes e o destino entre parênteses, incluindo a retirada da peça adversária se houver captura. Se a sugestão incluir promoção, use a peça anunciada. A sugestão orienta o reconhecimento dos gestos parciais. Uma captura requer evidência no destino. Na promoção, a letra indicada confirma a escolha.
 
 ### Roteiro de apresentação
 
-As duas primeiras cenas usam a mesma partida. Cada tutorial começa com sua própria montagem. No simulador, `sync` monta a posição pedida. Para mover, use `lift CASA` e `place CASA`. Enter em uma linha vazia ou `confirm` conclui cada lance. Na placa, faça as mesmas ações com as peças. O desenho do terminal mostra a posição oficial mesmo durante a reposição.
+As duas primeiras cenas usam a mesma partida. Cada tutorial começa com sua própria montagem. No simulador, `sync` monta a posição pedida. Para mover, use `lift CASA` e `place CASA`. Enter em uma linha vazia ou `confirm` solicita a confirmação dos lances comuns. Na placa, faça as mesmas ações com as peças. O desenho do terminal mostra a posição oficial mesmo durante a reposição.
 
 | Cena e montagem | Ações | O que mostrar |
 | --- | --- | --- |
 | Dois jogadores, posição inicial | Leve E2 a E5 e pressione Enter. Corrija diretamente de E5 para E4 e confirme. | A rejeição conserva a vez das brancas e o PGN vazio. O lance válido aparece como `1. e4 *`. |
 | Máquina, mesma partida | Digite `maquina`. Execute a resposta preta destacada e confirme. Digite `finish`. | O tabuleiro muda de vez após a confirmação. Abra o PGN no caminho informado. |
-| `tutorial roque`. Reis em E1/E8 e torres em A1/H1/A8/H8 | Mova E1–G1 **e** H1–F1, depois Enter. Mova E8–C8 **e** A8–D8, depois Enter. | Rei e torre compartilham um lance. O lado do roque muda e o PGN contém `1. O-O O-O-O *`. |
-| `tutorial promocao`. Brancas com rei E1 e peão A7, pretas com rei H8 | Substitua o peão A7 por uma torre branca em A8. Enter, `promote R`, Enter. | A torre recém-promovida dá xeque na oitava fileira. Confira `a8=R+`. |
-| `tutorial en-passant`. Brancas com rei E1 e peão E5, pretas com rei A8 e peão D7 | Avance D7–D5 e confirme. Agora mova E5–D6, retire o peão de D5 e confirme. | A captura termina em uma casa antes vazia. O PGN contém `1... d5 2. exd6 *`. Use `repetir` para remontar. |
+| `tutorial roque`. Reis em E1/E8 e torres em A1/H1/A8/H8 | Mova E1–G1 **e** H1–F1, depois Enter. Mova E8–C8 **e** A8–D8, depois Enter. | Rei e torre compartilham um lance. O lado do roque muda e a consulta em RAM mostra `1. O-O O-O-O *`. |
+| `tutorial promocao`. Brancas com rei E1 e peão A7, pretas com rei H8 | Substitua o peão A7 por uma torre branca em A8. Pressione apenas `r`. | A torre recém-promovida dá xeque na oitava fileira. Confira `a8=R+`. |
+| `tutorial en-passant`. Brancas com rei E1 e peão E5, pretas com rei A8 e peão D7 | Avance D7–D5 e confirme. Agora mova E5–D6, pressione Enter com o peão preto ainda em D5 e depois retire-o. | A captura termina em uma casa antes vazia. A retirada conclui `exd6` automaticamente. Use `repetir` para remontar. |
 
-É possível trocar ou repetir uma lição em andamento. Ao completar o último passo, o terminal salva o PGN com o nome da lição, a FEN inicial e SetUp. Para abrir uma lição depois de jogar uma partida comum com lances registrados, encerre e salve a partida.
+É possível trocar ou repetir uma lição em andamento. Ao completar o último passo, os OLEDs mostram o fim da lição. O histórico fica disponível para consulta em RAM até a troca de sessão. Para abrir uma lição depois de jogar uma partida comum com lances registrados, encerre e salve a partida.
 
 ### Cenas dos OLEDs
 
@@ -90,22 +90,22 @@ As prévias foram extraídas dos dois buffers de 128×64 do renderizador do firm
 | [Roque](preview/roque.gif) · [Promoção](preview/promocao.gif) · [En passant](preview/en-passant.gif) | O mapa indica origem e destino. A segunda tela orienta o gesto e exibe o lance registrado. |
 | [Conferir captura](preview/captura.gif) · [Corrigir lance](preview/correcao.gif) · [Repor após falha](preview/reposicao.gif) | O jogador pode esclarecer a captura ou ajustar o lance diretamente. Se a matriz perder a leitura, o mapa orienta a reposição. |
 
-No simulador, demonstre o esclarecimento com `new ambiguous`, `sync`, `lift a1` e Enter. O tabuleiro só sabe que a torre saiu de A1. Erga e recoloque em B1 com `lift b1` e `place b1`, depois confirme. O PGN registra `Rxb1`. Para demonstrar mate, parta de `new` e `sync` e execute F2–F3, E7–E5, G2–G4 e D8–H4, confirmando cada lance.
+No simulador, demonstre o esclarecimento com `new ambiguous`, `sync`, `lift a1` e Enter. O tabuleiro só sabe que a torre saiu de A1. Erga e recoloque em B1 com `lift b1` e `place b1`. A confirmação pendente registra a captura. O PGN registra `Rxb1`. Para demonstrar mate, parta de `new` e `sync` e execute F2–F3, E7–E5, G2–G4 e D8–H4, confirmando cada lance.
 
 ## Da leitura à confirmação
 
 - **Aquisição.** Wire lê o MCP23017 a 100 kHz, com 300 µs de acomodação por coluna. A varredura é agendada a cada 25 ms. Dois quadros completos consecutivos com o mesmo nível em uma casa qualificam a transição dessa casa. Um contato oscilante não atrasa a atualização dos vizinhos.
-- **Gesto.** A estabilidade de 500 ms é contada desde a última mudança filtrada. Como toda saída da origem altera esse quadro, um único relógio cobre o gesto. Enter verifica a próxima leitura e aproveita a estabilidade já acumulada. Uma divergência entre leitura bruta e filtrada mantém a confirmação pendente. Se continuar oscilando por 575 ms, centralize e confirme novamente.
-- **Captura.** A vítima pode sair primeiro. O pouso precisa ocorrer com a origem livre em um único destino legal. Uma vacância de uma só varredura fica como indício: se ela competir com um pouso qualificado em outra casa legal, os OLEDs pedem para erguer e recolocar a peça no destino. Um indício isolado nunca escolhe a casa. Ao sair de uma casa intermediária, o interpretador descarta os pousos do trajeto anterior. Depois de uma rejeição, somente os pousos seguintes ao Enter podem decidir uma captura. A orientação permanece nos OLEDs durante o esclarecimento.
+- **Gesto.** A estabilidade de 500 ms é contada desde a última mudança filtrada. Como toda saída da origem altera esse quadro, um único relógio cobre o gesto. Enter verifica a próxima leitura e aproveita a estabilidade já acumulada. Uma divergência entre leitura bruta e filtrada mantém a confirmação pendente. A aplicação reavalia a intenção após o pouso estável, a conclusão do gesto ou o esclarecimento local da captura.
+- **Captura.** A vítima pode sair primeiro. O pouso precisa ocorrer com a origem livre em um único destino legal. Uma vacância de uma só varredura fica como indício: se ela competir com um pouso qualificado em outra casa legal, os OLEDs pedem para erguer e recolocar a peça no destino. Um indício isolado nunca escolhe a casa. Ao sair de uma casa intermediária, o interpretador descarta os pousos e os indícios breves do trajeto anterior. Depois de uma rejeição, somente os pousos seguintes ao Enter podem decidir uma captura. A orientação permanece nos OLEDs durante o esclarecimento.
 - **Recuperação.** O próximo Enter reavalia toda a mesa a partir da posição oficial. Isso permite corrigir deslocamento, sobreposição e destino sem refazer o lance inteiro. Se mudar de captura para um lance comum, devolva também a vítima à sua casa. Reeds indicam ocupação e cabe ao jogador conferir a identidade das peças. Após mais de 100 ms sem amostra, o filtro reinicia a contagem e descarta evidência que atravessou a lacuna. Se as 64 transições do histórico forem esgotadas, o controle reavalia o ponto de chegada. Uma falha do MCP descarta o quadro inteiro e suspende a confirmação. A próxima varredura tenta reinicializar o expansor uma vez. Se a leitura completa voltar em até 100 ms desde o último quadro válido, o controle reavalia a chegada, com evidência de captura zerada. Se a tentativa falhar ou o intervalo exceder 100 ms, a mesa precisa reencontrar a ocupação oficial estável. Durante a indisponibilidade, a placa tenta o MCP a cada segundo.
-- **Som e LEDs.** Verde acompanha a prontidão, amarelo a espera e vermelho a correção. Um lance comum produz dois tons ascendentes, uma captura produz quatro notas, o pedido de conferência repete uma nota e o erro desce de frequência. Xeque e encerramento têm motivos próprios. O LEDC sustenta a nota enquanto o laço varre a matriz e envia blocos aos OLEDs. Pausas e fim da sequência têm duty zero.
+- **Som e LEDs.** Verde acompanha a prontidão, amarelo a espera e vermelho a correção. O início da animação tem dois tons ascendentes. O impacto da captura, o cruzamento da torre no roque, a passagem pelo peão no en passant e a transformação na promoção têm motivos próprios. Uma promoção com captura e xeque encadeia transformação, impacto e ameaça. A conferência repete uma nota e o erro desce de frequência. O LEDC sustenta a nota enquanto o laço varre a matriz e envia blocos aos OLEDs. Pausas e fim da sequência têm duty zero.
 - **OLEDs.** Dois buffers do mesmo instante permanecem fixos até o fim do envio. O driver intercala blocos de até 32 bytes a 100 kHz ou 64 bytes a 400 kHz, envia diferenças e atualiza o cache após ACK. Cada transação tem timeout de 12 ms. Um painel que volta a responder é reinicializado e recebe as oito páginas antes de acender. A sondagem ocorre a cada três segundos. `tecnico` mostra frequência, endereço e estado. O renderizador agenda até 25 quadros por segundo e termina o envio do par antes de compor outro.
 
 ## Registro e protocolo
 
 O registro gera SAN na posição anterior e verifica a posição resultante antes de avançar a partida. A THC avalia legalidade, xeque, mate, afogamento e material insuficiente. A posição inicial de uma lição segue nas etiquetas `SetUp` e `FEN`. O limite do registro é de 8192 bytes de texto de lances.
 
-Ao encerrar a partida, o terminal recebe `SAVE_PENDING ID BYTES CRC32`, solicita `pgn ID` e confere tamanho e CRC antes de publicar um novo arquivo em `build/partidas/`. Só então devolve `saved ID`. Se a gravação falhar, mantenha a placa alimentada e use `pasta CAMINHO` e `save`. Um reset descarta a partida ainda em RAM. Em Linux e macOS, use uma pasta em volume com suporte a links físicos.
+Ao encerrar uma partida convencional, o terminal recebe `SAVE_PENDING ID BYTES CRC32`, solicita `pgn ID` e confere tamanho e CRC antes de publicar um novo arquivo em `build/partidas/`. Só então devolve `saved ID`. Se a gravação falhar, mantenha a placa alimentada e use `pasta CAMINHO` e `save`. Um reset descarta a partida ainda em RAM. Em Linux e macOS, use uma pasta em volume com suporte a links físicos.
 
 O protocolo 3 usa USB a 115200 baud, 8N1, comandos ASCII terminados por LF ou CRLF e respostas encerradas por `DONE`. `hello` devolve `PROTOCOL 3`. O simulador usa o mesmo protocolo em stdin/stdout. `sync` monta a posição oficial, `lift CASA` e `place CASA` movimentam uma peça, `raw HEX16` prepara a próxima leitura e `wait MS` avança o relógio. `interrupt` simula perda de aquisição. `help` lista os cenários aceitos por `new`. A entrada física reserva a ocupação exclusivamente à matriz.
 

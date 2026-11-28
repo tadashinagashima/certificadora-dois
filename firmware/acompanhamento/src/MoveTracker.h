@@ -15,6 +15,7 @@ struct FrameChanges {
   Occupancy added = 0;
   // Opaque caller time in milliseconds. Array order, not time, orders frames.
   std::uint32_t timestampMs = 0;
+  Occupancy brief = 0; // Occupied square briefly vacant for a single raw scan.
 };
 
 struct AttemptSnapshot {
@@ -34,7 +35,7 @@ struct AttemptSnapshot {
 class MoveTracker {
  public:
   // Accept only complete, valid observations. The first establishes a baseline.
-  void observe(Occupancy occupancy, std::uint32_t timestampMs);
+  void observe(Occupancy occupancy, std::uint32_t timestampMs, Occupancy brief = 0);
 
   // Call instead of observe when a read fails or acquisition continuity is lost.
   void markInputInterrupted();

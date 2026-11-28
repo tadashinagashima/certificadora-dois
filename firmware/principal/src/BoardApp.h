@@ -27,6 +27,8 @@ class BoardApp {
   }
   const chessboard::Move& suggestedMove() const { return suggestion_; }
   std::string suggestedCoordinates() const;
+  bool confirming() const { return pending_; }
+  bool savePending() const { return !lesson_ && record_.finished() && !saved_; }
   bool saved() const { return saved_; }
   void acknowledgeSave() { saved_ = record_.finished(); }
   chessboard::ConfirmationStatus issue() const { return issue_; }
@@ -47,6 +49,7 @@ class BoardApp {
   chessboard::RecordStatus fault() const { return fault_; }
 
  private:
+  chessboard::ConfirmationStatus evaluate(std::uint32_t now, bool promotionOnly = false);
   void updateSuggestion();
   bool computerMode_ = false;
   chessboard::Move suggestion_{};
@@ -58,7 +61,7 @@ class BoardApp {
   std::uint32_t lastSample_ = 0, positionSince_ = 0, lastMoveAt_ = 0;
   chessboard::Move lastMove_{};
   chessboard::Piece lastVictim_ = chessboard::Piece::Empty;
-  bool requalifying_ = false;
+  bool pending_ = false, changed_ = false, requalifying_ = false;
   const Tutorial* lesson_ = nullptr;
   chessboard::ConfirmationStatus issue_ = chessboard::ConfirmationStatus::NoMove;
   bool lastEnPassant_ = false;

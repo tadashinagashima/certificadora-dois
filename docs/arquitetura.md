@@ -33,9 +33,9 @@ A montagem adota USB do computador, regulador da DevKit V1, matriz direta e oito
 
 O firmware da partida e o diagnóstico usam o mesmo [driver da matriz](../firmware/BoardHardware.h). O simulador substitui os contatos por leituras com relógio virtual e usa o mesmo filtro e o mesmo protocolo da placa.
 
-A cada Enter, o interpretador compara a ocupação final com a de todos os lances legais gerados pela THC. Num roque são quatro casas alteradas. Numa captura comum, o destino já estava ocupado, por isso a saída e o pouso ajudam a identificar a vítima. Se o jogador precisar esclarecer o destino, o controle conserva a posição e pede um gesto local. O jogador pode corrigir um lance na mesa e confirmar novamente. Uma falha isolada descarta a evidência intermediária. Uma interrupção persistente exige reencontrar a posição oficial.
+Ao confirmar um gesto ou detectar uma possível promoção, o interpretador compara a ocupação final com a de todos os lances legais gerados pela THC. Num roque são quatro casas alteradas. Numa captura comum, o destino já estava ocupado, por isso a saída e o pouso ajudam a identificar a vítima. Se o jogador precisar esclarecer o destino, o controle conserva a posição e pede um gesto local. Ao completar o gesto solicitado, a aplicação reavalia a confirmação pendente. Uma rejeição por lance ilegal permite corrigir diretamente a mesa e confirmar a nova tentativa. Uma falha isolada descarta a evidência intermediária. Uma interrupção persistente exige reencontrar a posição oficial.
 
-Dois jogadores, máquina e tutoriais usam o mesmo caminho de confirmação. A máquina escolhe uma resposta entre os lances ordenados da THC. Os tutoriais fornecem uma FEN e uma sequência de movimentos físicos. A sugestão é conferida após a identificação do gesto. O controle aplica o lance numa cópia da posição e o registro confere o SAN, a posição resultante e o resultado antes de publicar a jogada.
+Dois jogadores, máquina e tutoriais usam o mesmo caminho de confirmação. A máquina escolhe uma resposta entre os lances ordenados da THC. Os tutoriais fornecem uma FEN e uma sequência de movimentos físicos. O interpretador considera a sugestão ao reconhecer gestos parciais e exige a chegada física compatível e a evidência de captura. O controle aplica o lance numa cópia da posição e o registro confere o SAN, a posição resultante e o resultado antes de publicar a jogada.
 
 O computador confirma a gravação somente depois de verificar e publicar o PGN. Enquanto aguarda essa confirmação, o ESP32 conserva a partida encerrada em RAM. O [guia de firmware](firmware.md) descreve a recuperação e os comandos. O [modelo Astah](diagramas/tabuleiro-xadrez-sensorial.asta) contém os diagramas editáveis de atividades e componentes, incluindo a correção direta e a gravação por USB.
 
@@ -45,18 +45,18 @@ O computador confirma a gravação somente depois de verificar e publicar o PGN.
 | --- | --- |
 | RF01 | Cada reed indica a ocupação de sua casa. |
 | RF02 | Duas leituras consecutivas iguais qualificam cada mudança por casa. Enter exige 500 ms de estabilidade do quadro filtrado. Uma vacância isolada num destino concorrente pode exigir conferência da captura. |
-| RF03 | Enter no terminal solicita a interpretação da tentativa. A espera ou o pouso isolado preservam a vez. |
+| RF03 | Um Enter solicita a confirmação e permanece válido durante a estabilização, a conclusão e a conferência local da captura. |
 | Modo máquina | A aplicação guarda a sugestão legal das pretas. O terminal e o OLED mostram a origem e o destino, e o controle verifica a execução física antes de registrar a resposta. |
-| Tutorial | Selecionar e reiniciar roque, promoção ou en passant. O terminal orienta a montagem e cada ação física. O último passo encerra o registro da lição. |
+| Tutorial | Selecionar e reiniciar roque, promoção ou en passant. Os OLEDs orientam a montagem e o gesto. O último passo libera outra lição ou a repetição, sem arquivo PGN. |
 | RF04 | A confirmação exige um candidato identificável na posição oficial. Um destino de captura indistinguível pode ser esclarecido levantando e recolocando a peça. |
 | RF05 | A validação cobre capturas, roque, en passant e promoção. |
 | RF06 | Apenas lances confirmados e legais atualizam a posição. |
 | RF07 | Os OLEDs mostram o gesto e as casas a corrigir. LEDs e motivos sonoros distinguem prontidão, conferência e erro. O terminal permite continuar com as telas indisponíveis. |
-| RF08 | O jogador escolhe Q/R/B/N pelo terminal para concluir a promoção. |
+| RF08 | O pouso na última fileira abre a escolha. Uma tecla Q/R/B/N, em qualquer caixa, confirma a promoção e permanece selecionada durante a troca física. |
 | RF09 | O terminal permite encerrar a partida ou registrar abandono. |
 | RF10 | Mate, afogamento e material insuficiente reconhecido pela THC encerram a partida. |
 | RF11 | O PGN contém os lances aceitos em SAN e o resultado correspondente. |
-| RF12 | O terminal salva o PGN automaticamente em arquivo novo e permite repetir uma gravação pendente. |
+| RF12 | O terminal salva o PGN das partidas convencionais automaticamente em arquivo novo e permite repetir uma gravação pendente. |
 | RF13 | Os dois OLEDs coordenam vez, lances, tutoriais, reposição e encerramento. A aquisição e o PGN funcionam com um painel ausente. |
 
 ## Requisitos não funcionais

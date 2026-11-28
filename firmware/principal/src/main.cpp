@@ -4,6 +4,7 @@
 #include "SerialGame.h"
 #include "../../BoardHardware.h"
 #include "Display.h"
+#include "ArcadeDisplay.h"
 #include "../../ArcadeSound.h"
 #include <esp_random.h>
 
@@ -19,7 +20,7 @@ chessboard::Occupancy lastRaw = 0;
 std::uint32_t lastScan = 0, lastRetry = 0, lastGood = 0;
 bool retryScan = false;
 std::atomic<bool> uartError{false};
-std::uint32_t lastByteMs = 0, confirmAt = 0;
+std::uint32_t lastByteMs = 0;
 bool confirming = false;
 std::string reply;
 std::size_t sent = 0;
@@ -58,27 +59,58 @@ void acquire() {
   }
 }
 
-void confirmationSound(const principal::BoardApp& app) {
+void updateSound(const principal::BoardApp& app, uint32_t now) {
   using namespace chessboard;
+  using namespace principal::arcade;
   using board::Cue;
-  Cue cue;
-  switch (app.issue()) {
-    case ConfirmationStatus::Accepted:
-      if (app.record().finished()) cue = Cue::Finish;
-      else if (app.game().positionStatus().inCheck) cue = Cue::Check;
-      else cue = app.lastVictim() != Piece::Empty ? Cue::Capture : Cue::Move;
-      break;
-    case ConfirmationStatus::UnexpectedMove:
-    case ConfirmationStatus::NoLegalMatch:
-    case ConfirmationStatus::UnreliableInput: cue = Cue::Correct; break;
-    case ConfirmationStatus::VerifyCapture:
-    case ConfirmationStatus::Incomplete:
-    case ConfirmationStatus::UnexpectedPromotion:
-    case ConfirmationStatus::Settling:
-    case ConfirmationStatus::PromotionRequired: cue = Cue::Prompt; break;
-    default: return;
+  static uint32_t moveAt = 0;
+  static unsigned beat = 4;
+  static auto previous = ConfirmationStatus::NoMove;
+  const auto issue = app.issue();
+  const auto& m = app.lastMove();
+  if (m.from == kInvalidSquare) { beat = 4; moveAt = 0; }
+  else if (moveAt != app.lastMoveAt()) {
+    moveAt = app.lastMoveAt();
+    beat = 0;
+    sound.play(Cue::Move, now);
   }
-  sound.play(cue, millis());
+  if (issue != previous) {
+    if (issue == ConfirmationStatus::NoLegalMatch || issue == ConfirmationStatus::UnexpectedMove)
+      sound.play(Cue::Correct, now);
+    if (issue == ConfirmationStatus::VerifyCapture || issue == ConfirmationStatus::PromotionRequired ||
+        issue == ConfirmationStatus::UnexpectedPromotion || issue == ConfirmationStatus::Incomplete)
+      sound.play(Cue::Prompt, now);
+    previous = issue;
+  }
+  if (beat < 4 && app.readingAvailable() && app.sensorOccupancy() != app.game().position().occupancy()) beat = 4;
+  if (beat < 4) {
+    const auto age = now - moveAt;
+    const bool check = app.game().positionStatus().inCheck;
+    const bool promo = m.promotion != Promotion::None;
+    const auto piece = app.game().position().pieceAt(m.to);
+    const bool castle = (piece == Piece::WhiteKing || piece == Piece::BlackKing) &&
+                        std::abs(int(m.to)-int(m.from)) == 2;
+    if (beat == 0 && age >= (promo ? portalMs : castle ? rookMs : app.lastEnPassant() ? 500u : impactMs)) {
+      if (promo) sound.play(Cue::Promote, now);
+      else if (castle) sound.play(Cue::Castle, now);
+      else if (app.lastEnPassant()) sound.play(Cue::EnPassant, now);
+      else if (app.lastVictim() != Piece::Empty) sound.play(Cue::Capture, now);
+      ++beat;
+    }
+    if (beat == 1 && age >= promotionHitMs) {
+      if (promo && app.lastVictim() != Piece::Empty) sound.play(Cue::Capture, now);
+      ++beat;
+    }
+    if (beat == 2 && age >= replayMs(check)) {
+      if (check) sound.play(Cue::Check, now);
+      ++beat;
+    }
+    if (beat == 3 && age >= replayMs(check) + (check ? 920 : 0)) {
+      if (app.record().finished()) sound.play(Cue::Finish, now);
+      ++beat;
+    }
+  }
+  sound.update(now);
 }
 
 void respond(const std::string& line) {
@@ -96,8 +128,7 @@ void respond(const std::string& line) {
   } else {
     const bool finished = game->app().record().finished();
     reply = game->command(line, millis());
-    if (line == "confirm" && !finished) confirmationSound(game->app());
-    else if (!finished && game->app().record().finished()) sound.play(board::Cue::Finish, millis());
+    if ((line == "finish" || line.compare(0, 7, "resign ") == 0) && !finished && game->app().record().finished()) sound.play(board::Cue::Finish, millis());
     if (line == "status") {
       using namespace principal::display;
       std::snprintf(info, sizeof(info), "OLED_HZ %u\nOLED 0x%02X %s\nOLED_TABULEIRO 0x%02X %s\n",
@@ -117,7 +148,7 @@ void serviceConsole(bool scanned) {
   if (confirming) {
     // One Enter owns one reply. Allow the normal scan/debounce to finish
     // while continuing to service the board, screens and watchdog.
-    if (scanned && (game->app().settled(millis()) || (!hardware.ready() && !retryScan) || millis() - confirmAt >= board::CONFIRM_WAIT_MS)) {
+    if (scanned) {
       confirming = false;
       respond("confirm");
     }
@@ -131,7 +162,6 @@ void serviceConsole(bool scanned) {
       if (result == principal::LineReceiver::Result::Invalid) reply = "ERROR Line\nDONE\n";
       else if (std::string(receiver.line()) == "confirm") {
         confirming = true;
-        confirmAt = millis();
       } else respond(receiver.line());
       break;
     }
@@ -167,7 +197,7 @@ void loop() {
   const bool scanned = now - lastScan >= board::SCAN_INTERVAL_MS;
   if (scanned) acquire();
   serviceConsole(scanned);
-  sound.update(millis());
+  updateSound(game->app(), millis());
   hardware.indicate(game->app().indicators(millis()));
   principal::display::update(game->app(), millis());
   delay(1);

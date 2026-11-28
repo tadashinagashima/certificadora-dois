@@ -6,6 +6,9 @@
 namespace principal {
 namespace arcade {
 
+constexpr unsigned portalMs = 590, rookMs = 670, impactMs = 800, promotionHitMs = 890;
+constexpr unsigned replayMs(bool check) { return check ? 1150 : 1500; }
+
 struct Frame {
   uint8_t pages[8][128]{};
   void dot(int x, int y);

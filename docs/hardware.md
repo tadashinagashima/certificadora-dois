@@ -18,11 +18,15 @@ A1 usa identificadores **L1…L15 e R1…R15**, definidos neste projeto de cima 
 | --- | --- | --- | --- |
 | Wire · SDA / SCL do MCP | 21 / 22 | R5 / R2 | 100 kHz, pull-ups existentes a 3,3 V |
 | Wire1 · SDA / SCL dos OLEDs | 32 / 33 | L6 / L7 | 100 ou 400 kHz, pull-ups integrados nos módulos |
-| LEDs verde / amarelo / vermelho | 25 / 26 / 27 | L8 / L9 / L10 | Ativos HIGH, 100 Ω / 100 Ω / 1 kΩ |
-| Alto-falante de headset | 23 | R1 | PWM, 330 Ω em série, retorno a GND |
+| LEDs verde / amarelo / vermelho | 18 / 19 / 27 | R7 / R6 / L10 | Ativos HIGH, 100 Ω / 100 Ω / 1 kΩ |
+| Alto-falante de headset | 25 | L8 | PWM digital por I²S/DMA, 330 Ω em série, retorno a GND |
 | RESET MCP | 14 | L11 | Open-drain, pull-up externo de 10 kΩ |
 | Alimentação dos periféricos | — | R15 | Saída 3V3 da placa |
 | Terra | — | L14 / R14 | GND comum |
+
+GPIO23/R1 e GPIO26/L9 estão disponíveis.
+
+**Sincronização dos desenhos.** Na rodada final, atualizar as redes dos LEDs e do alto-falante no KiCad e no seu verificador, a identificação do transdutor no FreeCAD, o modelo Astah e os diagramas e exportações correspondentes. Até lá, use a tabela acima para a montagem. A revisão anterior que também usava GPIO25 representava um estágio analógico com TLV9061 e capacitores. Restaurá-la indicaria componentes ausentes na placa.
 
 A UART0 atende a comunicação pelo conversor USB da DevKit. A referência no firmware está em [board_config.h](../firmware/board_config.h).
 
@@ -80,11 +84,11 @@ As medidas da montagem dão luminosidades visualmente semelhantes nos três indi
 
 #### Áudio no circuito montado
 
-A ligação validada é **GPIO23/R1 → R10 de 330 Ω → LS1 de 32,6 Ω → GND**. Os resistores dos LEDs são 100 Ω no verde (GPIO25/L8), 100 Ω no amarelo (GPIO26/L9) e 1 kΩ no vermelho (GPIO27/L10). Os dois barramentos I²C conservam a pinagem. A versão de apresentação usa apenas estes componentes.
+A ligação montada é **GPIO25/L8 → R10 de 330 Ω → LS1 de 32,6 Ω → GND**. Os resistores dos LEDs são 100 Ω no verde (GPIO18/R7), 100 Ω no amarelo (GPIO19/R6) e 1 kΩ no vermelho (GPIO27/L10). Os dois barramentos I²C conservam a pinagem. A versão de apresentação usa apenas estes componentes.
 
-O ESP32 modula a largura dos pulsos em GPIO23 a 96 kHz nominais. Nas pausas, o duty é zero. Ao fim de um efeito, o firmware drena zeros, comuta o pino para a saída digital LOW e para o transmissor. Em caso de falha, a comutação para LOW precede a recuperação. Durante o efeito, o circuito de uma só saída apresenta componente contínua. A polarização acompanha o envelope de cada nota e se extingue com ela.
+O ESP32 modula a largura dos pulsos na saída digital GPIO25 a 96 kHz nominais. Nas pausas, o duty é zero. Ao fim de um efeito, o firmware drena zeros, comuta o pino para a saída digital LOW e para o transmissor. Em caso de falha, a comutação para LOW precede a recuperação. Durante o efeito, o circuito de uma só saída apresenta componente contínua. A polarização foi incorporada à gravação e decai até zero ao fim de cada efeito.
 
-Usando 3,3 V ideais e a resistência contínua da bobina, a corrente de pulso calculada é **9,1 mA**. Para duty médio `D` entre 0 e 1, o modelo resistivo dá corrente média de `9,1 × D` mA e RMS de `9,1 × √D` mA. As potências médias estimadas são `27,3 × D` mW no resistor e `2,70 × D` mW na bobina. Na sequência da demonstração, a maior média móvel de duty em 100 ms foi de 45,2%, equivalente a cerca de 12,4 mW e 1,22 mW, respectivamente. Esses valores são cálculos para a sequência reproduzida. A impedância em alta frequência, a saída real do GPIO e a resposta mecânica do headset afetam a corrente, a temperatura e o som.
+Usando 3,3 V ideais e a resistência contínua da bobina, a corrente de pulso calculada é **9,1 mA**. Para duty médio `D` entre 0 e 1, o modelo resistivo dá corrente média de `9,1 × D` mA e RMS de `9,1 × √D` mA. As potências médias estimadas são `27,3 × D` mW no resistor e `2,70 × D` mW na bobina. Na sequência da demonstração, a maior média móvel de duty em 100 ms foi de 31,6%, equivalente a cerca de 8,6 mW e 0,85 mW, respectivamente. Esses valores são cálculos para a sequência reproduzida. A impedância em alta frequência, a saída real do GPIO e a resposta mecânica do headset afetam a corrente, a temperatura e o som.
 
 Sem filtro externo, a tensão no pino continua pulsada. A portadora e suas bandas laterais chegam à carga. O headset atenua parte da energia fora da faixa audível, com resposta dependente da montagem. O vídeo e os arquivos de escuta representam a banda de áudio. Para medir no protótipo, referencie ambas as pontas do osciloscópio ao GND da placa e meça cada lado de R10. A diferença dividida por 330 Ω fornece a corrente instantânea. Confira a largura dos pulsos durante o som e o nível LOW em repouso. [Ensaio de áudio, aquisição e telas](firmware.md#avaliação-no-protótipo)
 
@@ -125,7 +129,7 @@ KiCad: editar as folhas nativas, manter a biblioteca `Sensory.kicad_sym` e execu
 python hardware/eletronica/exportar.py --kicad-cli 'C:\Program Files\KiCad\10.0\bin\kicad-cli.exe'
 ```
 
-Executa ERC, confere alimentação, matriz e pinagem contra `board_config.h`; exporta PDF, BOM CSV e netlist XML em `hardware/eletronica/build/`. Não modifica o esquema. Revisar o PDF antes de montar. Os símbolos locais seguem [LICENSE.KICAD](../hardware/eletronica/LICENSE.KICAD), com a exceção upstream para projetos eletrônicos.
+Executa ERC, confere alimentação, matriz e pinagem contra `board_config.h`; exporta PDF, BOM CSV e netlist XML em `hardware/eletronica/build/`. Não modifica o esquema. A conferência das redes de LEDs e áudio voltará a corresponder à tabela depois da sincronização dos desenhos. Os símbolos locais seguem [LICENSE.KICAD](../hardware/eletronica/LICENSE.KICAD), com a exceção upstream para projetos eletrônicos.
 
 FreeCAD: editar a planilha e as operações, recomputar e salvar o FCStd. Para conferir sólidos/coordenadas, exportar STEP e lista de corte a partir do documento atual (FreeCAD 1.1+):
 

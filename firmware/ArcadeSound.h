@@ -10,7 +10,7 @@
 #include <soc/gpio_sig_map.h>
 #include <soc/i2s_periph.h>
 #include "board_config.h"
-#include "ChipSynth.h"
+#include "SamplePlayer.h"
 #include "PwmFrame.h"
 
 namespace board {
@@ -86,7 +86,7 @@ class ArcadeSound {
     auto error = i2s_new_channel(&channel, &tx_, nullptr);
     if (error != ESP_OK) return error;
     i2s_std_config_t config{};
-    config.clk_cfg = I2S_STD_CLK_DEFAULT_CONFIG(chip::sampleRate * pwm::periods);
+    config.clk_cfg = I2S_STD_CLK_DEFAULT_CONFIG(SamplePlayer::sampleRate * pwm::periods);
     config.slot_cfg = I2S_STD_MSB_SLOT_DEFAULT_CONFIG(I2S_DATA_BIT_WIDTH_32BIT, I2S_SLOT_MODE_STEREO);
     // Only DOUT is routed, and only while playing. No external clock pins.
     config.gpio_cfg.mclk = config.gpio_cfg.bclk = config.gpio_cfg.ws =
@@ -127,7 +127,7 @@ class ArcadeSound {
     return true;
   }
 
-  esp_err_t transmit(chip::Synth& synth) {
+  esp_err_t transmit(SamplePlayer& player) {
     if (!running_) {
       auto error = i2s_channel_enable(tx_);
       if (error != ESP_OK) return error;
@@ -137,7 +137,7 @@ class ArcadeSound {
     uint8_t duty[blockSamples];
     uint32_t words[blockSamples * pwm::wordsPerSample];
     const auto start = esp_timer_get_time();
-    synth.render(duty, blockSamples);
+    player.render(duty, blockSamples);
     for (unsigned i = 0; i < blockSamples; ++i)
       pwm::encode(duty[i], words + i * pwm::wordsPerSample);
     const auto elapsed = static_cast<unsigned>(esp_timer_get_time() - start);
@@ -152,25 +152,25 @@ class ArcadeSound {
     // One automatic restart per incident. A fully drained cue rearms it.
     bool retry = open();
     if (!retry) open();
-    chip::Synth synth;
+    SamplePlayer player;
     unsigned drain = 0;
     for (;;) {
       uint32_t event = 0;
       if (xTaskNotifyWait(0, UINT32_MAX, &event, drain ? 0 : portMAX_DELAY) == pdTRUE) {
         if (!ready() && (!(event & manual) || !open())) continue;
-        synth.play(static_cast<Cue>(event & ~manual));
+        player.play(static_cast<Cue>(event & ~manual));
         drain = buffers + 1;
       }
       if (!drain) continue;
-      const bool playing = synth.active();
-      auto error = transmit(synth);
+      const bool playing = player.active();
+      auto error = transmit(player);
       if (error == ESP_OK && !playing && --drain == 0) {
         error = stop();
         if (error == ESP_OK) retry = true;
       }
       if (error != ESP_OK) {
         fault(error);
-        synth = {};
+        player = {};
         drain = 0;
         if (retry) {
           retry = false;

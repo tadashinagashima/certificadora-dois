@@ -59,7 +59,7 @@ Monte a posição desenhada com A1 embaixo à esquerda. R, D, T, B, C e P repres
 | `finish` / `resign white` / `resign black` | Encerra com `*` ou registra abandono e oferece o PGN ao computador. |
 | `pasta CAMINHO` / `save` | Corrige o destino local e repete a gravação pendente. O arquivo pendente deve ser salvo antes de trocar de sessão. |
 | `oled 100` / `oled 400` | Na placa, seleciona a frequência de Wire1 em kHz. O boot começa em 100 kHz. |
-| `metrics` | Na placa, consulta memória, varreduras e falhas, mudanças brutas, maiores intervalos entre leituras completas, pares de buffers enviados, estado do áudio, falhas, recuperações, último erro e maior tempo de síntese e codificação de um bloco. |
+| `metrics` | Na placa, consulta memória, varreduras e falhas, mudanças brutas, maiores intervalos entre leituras completas, pares de buffers enviados, estado do áudio, falhas, recuperações, último erro e maior tempo de leitura e codificação de um bloco. |
 | `som` | Na aplicação física, solicita o próximo efeito e imprime o nome. Se o áudio estiver indisponível, permite uma nova tentativa. |
 | `?` / `sair` | Mostra a ajuda ou fecha a conexão. |
 
@@ -108,7 +108,7 @@ Use `oled 400`, `tecnico` e `metrics` antes dos gestos. Anote o número da etapa
 1. Leve E2 a E5 e pressione Enter. Desloque a mesma peça de E5 para D5. Depois de estabilizar, o vermelho e a orientação de correção devem continuar. Mova D5–E4 e aguarde o verde. `tecnico` deve indicar `plies=0`. Volte E4–E2 e aguarde o verde.
 2. Erga E2, pressione Enter e mantenha o peão na mão. Ao recolocar E2, erga D2 e complete D2–D4. Aguarde. Verifique `pending=0`, `plies=0` e vez das brancas. Só então pressione Enter. O primeiro SAN deve ser `d4`. O simulador cobre precisamente a simultaneidade no mesmo quadro. Na mesa a varredura pode separar os dois gestos.
 3. Jogue A7–A5, H2–H4, A5–A4, H4–H5, A4–A3 e H5–H6, com um Enter por lance. Na vez das pretas, erga A3 e pressione Enter enquanto B2 continua ocupado. Os OLEDs devem orientar o gesto em B2. Retire o peão branco de B2 e pouse o preto nessa casa. A tela deve passar para **CONFIRMANDO** assim que qualificar o pouso. Aguarde `last=axb2` e `plies=8`, sem outro Enter.
-4. Jogue E2–E3 e confirme. Pressione 4 antes da resposta das pretas. Na posição ensaiada, a THC indica **B2–A1, dama**. Retire a torre branca de A1, levante o peão preto de B2 e pouse a dama preta em A1. A tela indica a peça da máquina. A posição deve avançar para `plies=10` e o PGN deve conter `bxa1=Q`, sem tecla de escolha ou Enter. Use `finish`, aguarde o caminho do arquivo e guarde o PGN.
+4. Jogue E2–E3 e confirme. Pressione 4 antes da resposta das pretas. Na posição ensaiada, a THC indica **B2–A1, dama**. A tela deve indicar a peça da máquina. Para exercitar a correção direta, leve primeiro o peão preto de B2 a B3 com a torre branca ainda em A1. Espere a orientação de correção. Retire o peão de B3, retire a torre de A1 e coloque a dama preta em A1. A posição deve avançar para `plies=10` e o PGN deve conter `bxa1=Q`, sem tecla de escolha ou Enter. Use `finish`, aguarde o caminho do arquivo e guarde o PGN.
 
 **Montagem 2 · Tutorial de promoção.** Use `tutorial promocao`. Deixe apenas rei branco E1, peão branco A7 e rei preto H8. Mantenha uma torre branca à mão. Para cada repetição, use `repetir` após o fim da lição e recoloque o peão em A7, liberando A8.
 
@@ -120,29 +120,29 @@ Para análise posterior, disponibilize os retratos de `tecnico`, `metrics`, o PG
 
 ### Ouvir e avaliar os efeitos
 
-As três faixas seguem as mesmas dez cenas em 16,12 s. Mantenha fixo o volume do computador ao alternar entre elas.
+As duas mixagens percorrem as mesmas dez cenas em 16,12 s. Compare com o volume do computador fixo.
 
 | Prévia | O que ouvir |
 | --- | --- |
-| [Celesta e flauta · versão de apresentação](preview/sons-celesta.flac) · [Vídeo dos dois OLEDs com som](preview/sons-do-tabuleiro.mp4) | Toque curto no lance comum. Na captura, uma nota grave marca o contato e a resposta sobe de sol a si e mi. Na promoção, as vozes entram em sequência. O mate resolve num acorde prolongado quando surge a coroa. A lição termina com uma resposta curta da flauta. |
-| [Cordas dedilhadas · alternativa](preview/sons-cordas.flac) | Registro mais grave, menos sobreposições e mais espaço entre as notas. O contraste aparece na captura, no fim da lição e na cadência do mate. |
-| [Timbres da revisão anterior](preview/sons-referencia.flac) | Referência para comparar a intensidade dos ataques e a presença dos harmônicos agudos. |
+| [Oficina · banco do firmware](preview/sons-oficina.flac) | Madeira e um pop curto marcam o lance. A captura acrescenta peso e um toque de moedas. A promoção combina moeda, vidro e um brilho breve. Um rangido anuncia xeque, o sino acompanha a coroa do mate e uma página virada precede o prêmio da lição. |
+| [Madeira · alternativa de escuta](preview/sons-madeira.flac) | O contato da tábua domina a captura. O xeque tem dois gestos secos, a promoção termina em corda dedilhada e a recompensa da lição combina livro e moedas. |
 
-A captura começa em 0,80 s, a promoção com captura e xeque em 5,60 s, o mate em 7,80 s e a conclusão da lição em 11,32 s. As duas propostas usam composições originais. Os áudios foram reconstruídos contando os bits HIGH emitidos pelo codificador para cada amostra. Um passa-altas de 30 Hz remove a componente contínua para a escuta no PC, com o mesmo ganho nas duas propostas. O vídeo usa os dois buffers do renderizador e a trilha da versão escolhida. O nível acústico, as imagens da portadora e o atraso real do protótipo exigem medição.
+A captura começa em 0,80 s, a promoção com captura e xeque em 5,60 s, o mate em 7,80 s e a conclusão da lição em 11,32 s. O vídeo mostra os dois buffers reais do renderizador em partidas simuladas e usa a trilha Oficina. A prévia conta os bits HIGH do codificador PWM e aplica um passa-altas de 30 Hz com ganho fixo para a escuta no computador. O volume, o timbre e o atraso no headset dependem da bancada. [Vídeo dos dois OLEDs](preview/sons-do-tabuleiro.mp4) · [Fontes e licenças por efeito](../firmware/samples/CREDITS.md)
 
-**Reprodução.** A solução PWM Audio da Espressif usa LEDC, um buffer circular e uma interrupção de temporizador por amostra. Aqui, o I²S do próprio core serializa as larguras de pulso por DMA. Apenas DOUT chega a GPIO23. Os clocks permanecem internos. O mesmo código atende à aplicação e ao diagnóstico. Essa opção conserva a fiação e permite atualizar o transporte a cada bloco sem adicionar uma dependência ou executar uma interrupção a cada 41,7 µs. [PWM Audio da Espressif](https://docs.espressif.com/projects/esp-iot-solution/en/latest/audio/pwm_audio.html) · [I²S no ESP-IDF 5.5.5](https://docs.espressif.com/projects/esp-idf/en/v5.5.5/esp32/api-reference/peripherals/i2s.html)
+**Reprodução.** Aplicação e diagnóstico compartilham um banco de 11 gravações mono a 24 kHz. Cada byte já contém a largura de pulso preparada para o circuito. O banco ocupa 76.798 bytes em flash. Filtragem, ajuste da polarização e envelopes são aplicados ao preparar as amostras. O primeiro e o último valor de cada gravação são zero. O menor efeito dura 123 ms e o maior, o mate, 871 ms.
 
-O sintetizador trabalha a 24 kHz. Cada amostra determina quatro períodos PWM de 64 bits a 96 kHz nominais. Somando os quatro períodos, o número de bits altos corresponde exatamente ao código de duty de 0 a 255, em 256 tempos de bit. As ondas são somas de poucos harmônicos com ataque e decaimento graduais. A polarização acompanha cada nota. No silêncio, todos os bits valem zero.
+O I²S serializa quatro períodos PWM de 64 bits por amostra (portadora nominal de 96 kHz). A soma dos tempos HIGH corresponde ao valor do byte, entre 0 e 255 em 256 tempos de bit. Só DOUT chega ao GPIO25, configurado como saída digital. Os clocks ficam internos. [I²S no ESP-IDF 5.5.5](https://docs.espressif.com/projects/esp-idf/en/v5.5.5/esp32/api-reference/peripherals/i2s.html)
 
-A tarefa no núcleo 0 prepara 48 amostras por bloco (2 ms). Três buffers DMA de 1.536 bytes ocupam 4.608 bytes de dados, além dos descritores e da pilha de 4.096 bytes da tarefa. Uma substituição chega por notificação e passa a valer no próximo bloco gerado. Até três blocos já enfileirados e um em preparação podem precedê-la. O laço da matriz e dos OLEDs continua durante a escrita. Depois do fim da frase, a tarefa escoa quatro blocos de zeros, fixa o pino em LOW, para a transmissão e dorme.
+A tarefa do núcleo 0 lê e codifica 48 amostras por bloco (2 ms). Três buffers DMA de 1.536 bytes ocupam 4.608 bytes, além dos descritores e da pilha de 4.096 bytes da tarefa. O evento mais recente entra no próximo bloco gerado. Uma transição de 2 ms parte do último duty produzido para suavizar a troca. Até três blocos enfileirados e um em preparação podem precedê-la. O laço da matriz e dos OLEDs continua durante a escrita. Após o efeito, a tarefa drena quatro blocos de zeros, fixa o GPIO em LOW, para o transmissor e dorme.
 
 **Falha e retorno.** Uma escrita parcial ou com timeout corta a saída, descarta o efeito interrompido e libera o canal. O reprodutor tenta reabrir uma vez automaticamente. Se a falha persistir antes de concluir e drenar um novo efeito, o áudio fica em LOW e aguarda um pedido explícito com `som` (ou `s` no diagnóstico). A partida continua. Em `metrics`, `audio` informa a disponibilidade, `audio_faults` conta falhas, `audio_recoveries` conta reaberturas bem-sucedidas e `audio_error` conserva o último código de erro do ESP-IDF. O nome impresso por `som` identifica o efeito solicitado.
 
 #### Avaliação no protótipo
 
-1. Use a montagem existente, com a mesa vazia. Confira GPIO25/26/27 nos LEDs e GPIO23 → 330 Ω → headset → GND. Grave a aplicação e abra o [terminal em COM9](#compilar-e-gravar-o-esp32). Em `tecnico`, confirme os dois OLEDs online. Em `metrics`, confira `audio=1`. [Circuito e estimativa de corrente](hardware.md#áudio-no-circuito-montado)
-2. Feche o terminal com `sair`. Na raiz do projeto, o bloco abaixo abre uma conexão e percorre os onze efeitos uma vez por velocidade. Em cada velocidade, compara 11 s de repouso com 11 s de som. Ouça à distância de jogo, em especial a captura, o mate e a lição. Observe estalos, ruído entre os motivos, cintilação e aquecimento. Opcionalmente use osciloscópio em GPIO23 para verificar portadora, duty variável e LOW após a frase.
-3. Compare, por janela, as diferenças de `failed_scans`, `raw_changes`, `scans` e `oled_frames`. A mesa parada deve conservar a ocupação. `window_gap_ms` é o maior intervalo entre leituras desde o último `metrics`; a tolerância existente do jogo é 100 ms. `render_max_us` guarda o maior tempo de síntese e codificação desde o boot, para comparar com os 2.000 µs do bloco. Se houver falha, anote o efeito, a velocidade e os contadores, envie `som` e confira a disponibilidade novamente. Guarde o arquivo produzido pelo bloco. A bancada dispensa montar partidas e provocar falhas elétricas.
+1. Use a montagem existente, com a mesa vazia. Confira GPIO18/19/27 nos LEDs e GPIO25 → 330 Ω → headset → GND. Grave a aplicação e abra o [terminal em COM9](#compilar-e-gravar-o-esp32). Em `tecnico`, confirme os dois OLEDs online. Em `metrics`, confira `audio=1`. [Circuito e estimativa de corrente](hardware.md#áudio-no-circuito-montado)
+2. Feche o terminal com `sair`. Na raiz do projeto, o bloco abaixo abre uma conexão e percorre os onze efeitos uma vez por velocidade. Em cada velocidade, compara 11 s de repouso com 11 s de som. Ouça à distância de jogo, em especial a captura, o mate e a lição. Ao fim, a coleta pede a lição 150 ms após o início do mate. Ouça a substituição e o retorno ao silêncio. Observe estalos, ruído nas pausas, cintilação e aquecimento. Opcionalmente use osciloscópio em GPIO25 para verificar portadora, duty variável e LOW após o efeito.
+3. Compare, por janela, as diferenças de `failed_scans`, `raw_changes`, `scans` e `oled_frames`. A mesa parada deve conservar a ocupação. `window_gap_ms` é o maior intervalo entre leituras desde o último `metrics`; a tolerância existente do jogo é 100 ms. `render_max_us` guarda o maior tempo de leitura e codificação desde o boot, para comparar com os 2.000 µs do bloco. Se houver falha, anote o efeito, a velocidade e os contadores, envie `som` e confira a disponibilidade novamente. Guarde o arquivo produzido pelo bloco. Observe se `audio_faults` se mantém constante.
+4. Com o terminal aberto novamente, use `tutorial promocao`. Monte rei branco E1, peão branco A7 e rei preto H8. Tenha uma torre branca à mão. Observe vermelho durante a montagem e verde ao ficar pronta. Mova A7–A8, troque pela torre e pressione `t` durante a estabilização. Confira a orientação amarela, o portal, o xeque, a conclusão da lição e `last=a8=R+` em `tecnico`. A lição deve terminar sem Enter e sem arquivo PGN. Para a promoção da máquina e a captura convencional com esclarecimento, use a montagem de 32 peças do roteiro anterior. [Ensaios de confirmação e promoção](#validação-física-da-confirmação)
 
 ```powershell
 $python = '.\firmware\principal\build\venv\Scripts\python.exe'
@@ -158,6 +158,7 @@ with connection(SimpleNamespace(sim=None, port="COM9")) as (writer, reader):
         print(round(monotonic(), 3), command, *reply, flush=True)
         if any(line.startswith("ERROR") for line in reply):
             raise RuntimeError(reply)
+        return reply
     try:
         for khz in (100, 400):
             send(f"oled {khz}")
@@ -172,6 +173,16 @@ with connection(SimpleNamespace(sim=None, port="COM9")) as (writer, reader):
                     sleep(max(0, start + beat + 1 - monotonic()))
                 send("metrics")
                 send("status")
+        for _ in range(11):
+            if "SOM xeque-mate" in send("som"):
+                sleep(0.15)
+                assert "SOM licao concluida" in send("som")
+                sleep(1)
+                send("metrics")
+                break
+            sleep(1)
+        else:
+            raise RuntimeError("Efeito de mate ausente")
     finally:
         send("oled 100")
 '@ | & $python -X utf8 - | Tee-Object -FilePath $saida
@@ -197,7 +208,7 @@ No simulador, demonstre o esclarecimento com `new ambiguous`, `sync`, `lift a1` 
 - **Gesto.** A estabilidade de 500 ms é contada desde a última mudança filtrada. Como toda saída da origem altera esse quadro, um único relógio cobre o gesto. Enter verifica a próxima leitura e aproveita a estabilidade já acumulada. Uma divergência entre leitura bruta e filtrada mantém a confirmação pendente. A aplicação vincula o Enter à ocupação da tentativa. Devolver a peça à origem cancela a intenção, inclusive ao levantar outra peça no mesmo quadro. Com a mesa estável, uma correção ainda ilegal mantém o vermelho. Uma configuração legal permite confirmar com verde. Só o lance registrado muda a vez.
 - **Captura.** A vítima pode sair primeiro. O pouso precisa ocorrer com a origem livre em um único destino legal. Uma vacância de uma só varredura fica como indício: se ela competir com um pouso qualificado em outra casa legal, os OLEDs pedem para erguer e recolocar a peça no destino. Um indício isolado nunca escolhe a casa. Ao sair de uma casa intermediária, o interpretador descarta os pousos e os indícios breves do trajeto anterior. Depois de uma rejeição, somente os pousos seguintes ao Enter podem decidir uma captura. Ao qualificar o pouso solicitado, o OLED passa a CONFIRMANDO. O registro ainda aguarda a estabilidade do mesmo gesto.
 - **Recuperação.** O próximo Enter reavalia toda a mesa a partir da posição oficial. Isso permite corrigir deslocamento, sobreposição e destino sem refazer o lance inteiro. Se mudar de captura para um lance comum, devolva também a vítima à sua casa. Reeds indicam ocupação e cabe ao jogador conferir a identidade das peças. Após mais de 100 ms sem amostra, o filtro reinicia a contagem e descarta evidência que atravessou a lacuna. Se as 64 transições do histórico forem esgotadas, o controle reavalia o ponto de chegada. Uma falha do MCP descarta o quadro inteiro e suspende a confirmação. A interrupção cancela o Enter pendente e a escolha da promoção. A próxima varredura tenta reinicializar o expansor uma vez. Se a leitura completa voltar em até 100 ms desde o último quadro válido, o controle reavalia a chegada, com evidência de captura zerada. Se a tentativa falhar ou o intervalo exceder 100 ms, a mesa precisa reencontrar a ocupação oficial estável. Durante a indisponibilidade, a placa tenta o MCP a cada segundo.
-- **Som e LEDs.** Verde acompanha a prontidão, amarelo a espera e vermelho a correção. A promoção, a captura e a ameaça seguem os instantes do portal, do impacto e da animação do rei. O mate e a conclusão de uma lição têm finais próprios. A tarefa de síntese envia PWM por DMA e comuta o pino para LOW após drenar a saída. Um evento novo pode substituir o som em curso.
+- **Som e LEDs.** Verde acompanha a prontidão, amarelo a espera e vermelho a correção. A promoção, a captura e a ameaça seguem os instantes do portal, do impacto e da animação do rei. O mate e a conclusão de uma lição têm finais próprios. A tarefa de áudio envia PWM por DMA e comuta o pino para LOW após drenar a saída. Um evento novo pode substituir o som em curso.
 - **OLEDs.** Dois buffers do mesmo instante permanecem fixos até o fim do envio. O driver intercala blocos de até 32 bytes a 100 kHz ou 64 bytes a 400 kHz, envia diferenças e atualiza o cache após ACK. Cada transação tem timeout de 12 ms. Um painel que volta a responder é reinicializado e recebe as oito páginas antes de acender. A sondagem ocorre a cada três segundos. `tecnico` mostra frequência, endereço e estado. O renderizador agenda até 25 quadros por segundo e termina o envio do par antes de compor outro.
 
 ## Registro e protocolo

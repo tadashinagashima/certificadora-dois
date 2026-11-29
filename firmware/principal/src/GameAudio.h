@@ -1,7 +1,7 @@
 #pragma once
 
 #include "BoardApp.h"
-#include "../../ChipSynth.h"
+#include "../../AudioCue.h"
 
 namespace principal {
 

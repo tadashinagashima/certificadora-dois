@@ -4,6 +4,8 @@ O produto acompanha a ocupação de um tabuleiro 8×8, combina a posição legal
 
 ## Organização
 
+A figura ainda traz a pinagem da revisão anterior. Na montagem para apresentação, o áudio sai em GPIO25 e os LEDs usam GPIO18, GPIO19 e GPIO27. [Pinagem e pendências dos desenhos](hardware.md#pinagem-da-devkit-v1)
+
 ```mermaid
 flowchart LR
     M[Matriz de reeds] <--> X[MCP23017]
@@ -28,7 +30,7 @@ A montagem adota USB do computador, regulador da DevKit V1, matriz direta e oito
 | `BoardApp` | Filtrar sensores, atualizar sinais e coordenar Controle/Registro. |
 | `terminal.py` | Operar a partida, conferir o PGN recebido e publicá-lo no computador. |
 | `ArcadeDisplay` / `Display` | Compor as duas imagens do jogo e enviar os buffers aos OLEDs em Wire1. |
-| `GameAudio` / `ArcadeSound` | Selecionar o efeito pelo estado e pelo instante da animação. A tarefa de áudio mistura as vozes de ChipSynth e envia as larguras de pulso por I²S/DMA em GPIO23. O diagnóstico compartilha esse reprodutor. |
+| `GameAudio` / `ArcadeSound` | Selecionar o efeito pelo estado e pelo instante da animação. A tarefa de áudio lê as gravações em flash e envia as larguras de pulso por I²S/DMA em GPIO25. O diagnóstico compartilha esse reprodutor. |
 | `SerialGame` | Console e comandos do simulador; não recebe entradas simuladas na aplicação física. |
 | `main.cpp` / simulador | Adaptar GPIO e Serial ou ocupações simuladas e stdin/stdout à mesma aplicação. |
 

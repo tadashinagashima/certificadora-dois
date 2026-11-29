@@ -87,17 +87,8 @@ void toggleMeasurementColumn() {
 }
 
 void audition() {
-  using board::Cue;
-  static constexpr struct { Cue cue; const char* name; } choices[] = {
-    {Cue::Move, "lance"}, {Cue::Capture, "captura"}, {Cue::Castle, "roque"},
-    {Cue::EnPassant, "en passant"}, {Cue::Promote, "promocao"}, {Cue::Check, "xeque"},
-    {Cue::Mate, "xeque-mate"}, {Cue::Lesson, "licao concluida"}, {Cue::Finish, "fim de partida"},
-    {Cue::Prompt, "conferencia"}, {Cue::Correct, "correcao"}
-  };
-  static unsigned next = 0;
-  Serial.printf("Som: %s\n", choices[next].name);
-  sound.play(choices[next].cue, millis());
-  next = (next + 1) % (sizeof(choices) / sizeof(choices[0]));
+  if (sound.ready()) Serial.printf("Som: %s\n", sound.audition());
+  else Serial.println("DAC indisponivel.");
 }
 
 void printHelp() {
@@ -118,13 +109,12 @@ void setup() {
 }
 
 void loop() {
-  sound.update(millis());
   static unsigned phase = 3;
   if (indicatorTest) {
     const unsigned next = (millis() - indicatorStart) / 600;
     if (next < 3 && next != phase) {
       hardware.indicate({next == 0, next == 1, next == 2});
-      sound.play(next == 0 ? board::Cue::Move : next == 1 ? board::Cue::Prompt : board::Cue::Correct, millis());
+      sound.play(next == 0 ? board::Cue::Move : next == 1 ? board::Cue::Prompt : board::Cue::Correct);
       phase = next;
     }
   }

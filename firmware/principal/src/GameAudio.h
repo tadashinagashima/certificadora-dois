@@ -1,20 +1,17 @@
 #pragma once
 
 #include "BoardApp.h"
-#include "../../ArcadeSound.h"
+#include "../../ChipSynth.h"
 
 namespace principal {
 
-// Converts game transitions and the replay clock into one monophonic voice.
+// Selects the cue at each game transition or animation beat.
 class GameAudio {
  public:
-  void begin() { speaker_.begin(); }
-  bool ready() const { return speaker_.ready(); }
-  void update(const BoardApp& app, std::uint32_t now);
+  board::Cue update(const BoardApp& app, std::uint32_t now);
 
  private:
   enum class Beat { Impact, PromotionHit, Threat, Ending, Done };
-  board::ArcadeSound speaker_;
   Beat beat_ = Beat::Done;
   std::uint32_t moveAt_ = 0;
   chessboard::ConfirmationStatus previous_ = chessboard::ConfirmationStatus::NoMove;

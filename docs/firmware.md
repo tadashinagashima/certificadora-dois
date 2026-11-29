@@ -59,7 +59,8 @@ Monte a posição desenhada com A1 embaixo à esquerda. R, D, T, B, C e P repres
 | `finish` / `resign white` / `resign black` | Encerra com `*` ou registra abandono e oferece o PGN ao computador. |
 | `pasta CAMINHO` / `save` | Corrige o destino local e repete a gravação pendente. O arquivo pendente deve ser salvo antes de trocar de sessão. |
 | `oled 100` / `oled 400` | Na placa, seleciona a frequência de Wire1 em kHz. O boot começa em 100 kHz. |
-| `metrics` | Na placa, consulta memória, varreduras completas e falhas, mudanças brutas, maior intervalo entre duas leituras completas, pares de buffers enviados e estado do PWM. |
+| `metrics` | Na placa, consulta memória, varreduras e falhas, mudanças brutas, maiores intervalos entre leituras completas, pares de buffers enviados, estado do DAC e maior tempo de renderização de um bloco de áudio. |
+| `som` | Na aplicação física, toca o próximo efeito e imprime o nome. |
 | `?` / `sair` | Mostra a ajuda ou fecha a conexão. |
 
 A máquina escolhe um lance com `ChessEvaluation::GenLegalMoveListSorted` da THC. Execute a origem entre colchetes e o destino entre parênteses, incluindo a retirada da peça adversária se houver captura. Se a sugestão incluir promoção, use a peça anunciada. A sugestão orienta o reconhecimento dos gestos parciais. Uma captura requer evidência no destino. Ao promover pelas pretas no modo máquina, coloque no destino a peça indicada pela THC. O firmware conclui o lance após o pouso estável.
@@ -119,7 +120,15 @@ Para análise posterior, disponibilize os retratos de `tecnico`, `metrics`, o PG
 
 ### Ouvir e avaliar os efeitos
 
-[Reproduzir as dez cenas com som no computador (MP4, 16 s)](preview/sons-do-tabuleiro.mp4). A imagem usa os dois buffers do renderizador. O áudio sintetiza a onda quadrada a partir das frequências, pausas e durações emitidas pelo mesmo código que comanda o LEDC. A resposta acústica e o volume do headset dependem da montagem.
+As três prévias têm as mesmas dez cenas em 16,12 s. Ajuste o volume ao ouvir o lance comum e mantenha o ajuste ao alternar os arquivos.
+
+| Prévia sem perda | O que ouvir |
+| --- | --- |
+| [PWM de referência em 96cc767](preview/sons-pwm.flac) | Tons quadrados, pausas e trocas de frequência do reprodutor anterior, com nível de referência para escuta. |
+| [Alternativa com pulsos curtos](preview/sons-pulso.flac) | Ataques secos, respostas graves em outra oitava e articulação curta. Usa o mesmo sintetizador e a mesma quantização, com arranjo alternativo. |
+| [DAC adotado](preview/sons-dac.flac) · [Ver a sincronização nos OLEDs](preview/sons-do-tabuleiro.mp4) | Sinos com modulação de frequência, baixo com harmônicos e percussão de ruído. As vozes se sobrepõem nos acontecimentos mais marcantes. O lance comum termina em 86 ms. |
+
+Os FLAC preservam as amostras. O vídeo reúne os dois buffers de 128×64 com áudio AAC. O PCM adotado vem diretamente de `ChipSynth`, com 24.000 amostras por segundo, 8 bits e repouso em 128. A prévia representa os códigos fornecidos ao DAC. Latência da fila, não linearidade do conversor, resposta do circuito, volume e acústica da caixa dependem do protótipo.
 
 | A partir de | O que observar |
 | --- | --- |
@@ -129,9 +138,48 @@ Para análise posterior, disponibilize os retratos de `tecnico`, `metrics`, o PG
 | 7,8 s | No mate, a chamada de xeque abre a cena. A frase mais longa entra quando a coroa aparece. |
 | 11,3 s | O roque final da lição recebe uma resposta curta e aguda. Seguem o encerramento manual, a conferência e a correção. |
 
-**No protótipo, sem montar posições.** Para avaliar apenas o transdutor, salve a partida atual, feche o terminal e siga os comandos de compilação, gravação e monitor do [diagnóstico](#diagnóstico-de-montagem). No monitor a 115200 baud, envie `s` uma vez por efeito. O nome aparece na serial. Após onze efeitos, a sequência volta ao lance. Ouça capturas e lances comuns à distância de jogo e compare xeque, mate e fim da lição. Anote o nome de qualquer efeito baixo, estridente ou difícil de distinguir. Entre dois comandos, confira se o alto-falante volta ao silêncio. Saia do monitor com Ctrl+C e grave novamente o firmware principal pelos comandos de [compilação e gravação](#compilar-e-gravar-o-esp32).
+**Escolha do reprodutor.** Um banco PCM pronto para os onze efeitos ocuparia 93.360 bytes de áudio mono sem compressão e dispensaria a mistura durante a partida. O sintetizador guarda a partitura e uma tabela senoidal de 256 bytes. Usa fase e envelopes inteiros e mistura até seis vozes, com no máximo cinco simultâneas nas partituras atuais. Essa solução permite ajustar um instrumento sem regenerar amostras. A escrita unitária exigiria uma atualização a cada 41,7 µs. O modo contínuo usa I²S0 e DMA. [Driver do ESP-IDF 5.5.5](https://docs.espressif.com/projects/esp-idf/en/v5.5.5/esp32/api-reference/peripherals/dac.html)
 
-Se desejar conferir a nova tecla com as peças, basta a montagem de três peças do [tutorial de promoção](#validação-física-da-confirmação). A torre responde a T/t e o resultado deve ser `a8=R+`. A escuta e essa conferência podem ser feitas pelo operador. Reserve uma nova sessão de aquisição ao vivo para uma divergência reproduzível entre gesto, tela e som. Nesse caso, preserve a posição, o nome do efeito e os dados de `tecnico` e `metrics`.
+A tarefa de áudio no núcleo 0 recebe o evento mais recente por notificação. Gera 96 amostras por bloco, equivalentes a 4 ms. A escrita do driver só espera nessa tarefa. Seis descritores com 192 bytes cada reservam 1.152 bytes de dados DMA, pois o driver expande os códigos para slots de 16 bits. A tarefa solicita 3.072 bytes de pilha, além das estruturas do driver. Uma troca pode encontrar até 24 ms já enfileirados e um bloco em preparação ou à espera de escrita. A latência real depende do escalonamento. Na partida, uma rampa de 32 ms leva a saída ao ponto médio. Ao acabar a frase, o DAC mantém o último código de repouso e a tarefa dorme.
+
+#### Avaliação no protótipo
+
+1. Faça a [migração elétrica e a conferência de polarização](hardware.md#migração-para-o-dac1). Grave a aplicação principal e abra o [terminal em COM9](#compilar-e-gravar-o-esp32). Deixe a mesa vazia e os dois OLEDs na tela de montagem. A opção `som` toca o próximo efeito e mostra o nome. Envie onze vezes para percorrer o repertório. Confira volume à distância de jogo, silêncio após o mate, distinção entre mate e lição e conforto ao repetir o lance comum. O diagnóstico separado oferece a mesma escuta com `s`.
+2. Saia do terminal com `sair` para liberar a porta. O bloco abaixo, para uso posterior na raiz do projeto, mantém uma única conexão e registra a duração real de quatro janelas de 22 s. Em cada velocidade de Wire1, envia uma consulta por segundo em repouso e depois um efeito por segundo, cobrindo duas voltas do repertório. Uma peça parada em D4 é opcional e deve permanecer no mesmo lugar durante toda a comparação.
+3. Compare por janela as diferenças de `scans`, `failed_scans`, `raw_changes` e `oled_frames`, dividindo pelo tempo real quando comparar taxas. `window_gap_ms` mede o maior intervalo entre leituras completas desde o último `metrics`. `max_gap_ms` e `render_max_us` guardam o maior valor desde a inicialização. Compare a renderização com os 4.000 µs por bloco. Investigue lacunas acima da tolerância de aquisição de 100 ms, alterações de ocupação com a mesa parada, falhas de escrita (`dac=0`), cintilação, estalos ou queda do número de quadros. Guarde a transcrição e, se houver divergência, um vídeo com o nome do efeito e a frequência de Wire1. Uma nova sessão ao vivo só é necessária para investigar uma ocorrência reproduzível.
+
+```powershell
+$python = '.\firmware\principal\build\venv\Scripts\python.exe'
+$saida = Join-Path $PWD ('build/audio-' + (Get-Date -Format yyyyMMdd-HHmmss) + '.txt')
+@'
+from time import monotonic, sleep
+from types import SimpleNamespace
+from firmware.terminal import connection, request
+
+with connection(SimpleNamespace(sim=None, port="COM9")) as (writer, reader):
+    def send(command):
+        reply = request(writer, reader, command)
+        print(round(monotonic(), 3), command, *reply, flush=True)
+        if any(line.startswith("ERROR") for line in reply):
+            raise RuntimeError(reply)
+    try:
+        for khz in (100, 400):
+            send(f"oled {khz}")
+            sleep(2)
+            for command in ("hello", "som"):
+                print(khz, command, flush=True)
+                send("status")
+                send("metrics")
+                start = monotonic()
+                for beat in range(22):
+                    send(command)
+                    sleep(max(0, start + beat + 1 - monotonic()))
+                send("metrics")
+                send("status")
+    finally:
+        send("oled 100")
+'@ | & $python -X utf8 - | Tee-Object -FilePath $saida
+```
 
 ### Cenas dos OLEDs
 
@@ -153,7 +201,7 @@ No simulador, demonstre o esclarecimento com `new ambiguous`, `sync`, `lift a1` 
 - **Gesto.** A estabilidade de 500 ms é contada desde a última mudança filtrada. Como toda saída da origem altera esse quadro, um único relógio cobre o gesto. Enter verifica a próxima leitura e aproveita a estabilidade já acumulada. Uma divergência entre leitura bruta e filtrada mantém a confirmação pendente. A aplicação vincula o Enter à ocupação da tentativa. Devolver a peça à origem cancela a intenção, inclusive ao levantar outra peça no mesmo quadro. Com a mesa estável, uma correção ainda ilegal mantém o vermelho. Uma configuração legal permite confirmar com verde. Só o lance registrado muda a vez.
 - **Captura.** A vítima pode sair primeiro. O pouso precisa ocorrer com a origem livre em um único destino legal. Uma vacância de uma só varredura fica como indício: se ela competir com um pouso qualificado em outra casa legal, os OLEDs pedem para erguer e recolocar a peça no destino. Um indício isolado nunca escolhe a casa. Ao sair de uma casa intermediária, o interpretador descarta os pousos e os indícios breves do trajeto anterior. Depois de uma rejeição, somente os pousos seguintes ao Enter podem decidir uma captura. Ao qualificar o pouso solicitado, o OLED passa a CONFIRMANDO. O registro ainda aguarda a estabilidade do mesmo gesto.
 - **Recuperação.** O próximo Enter reavalia toda a mesa a partir da posição oficial. Isso permite corrigir deslocamento, sobreposição e destino sem refazer o lance inteiro. Se mudar de captura para um lance comum, devolva também a vítima à sua casa. Reeds indicam ocupação e cabe ao jogador conferir a identidade das peças. Após mais de 100 ms sem amostra, o filtro reinicia a contagem e descarta evidência que atravessou a lacuna. Se as 64 transições do histórico forem esgotadas, o controle reavalia o ponto de chegada. Uma falha do MCP descarta o quadro inteiro e suspende a confirmação. A interrupção cancela o Enter pendente e a escolha da promoção. A próxima varredura tenta reinicializar o expansor uma vez. Se a leitura completa voltar em até 100 ms desde o último quadro válido, o controle reavalia a chegada, com evidência de captura zerada. Se a tentativa falhar ou o intervalo exceder 100 ms, a mesa precisa reencontrar a ocupação oficial estável. Durante a indisponibilidade, a placa tenta o MCP a cada segundo.
-- **Som e LEDs.** Verde acompanha a prontidão, amarelo a espera e vermelho a correção. O lance comum enuncia duas notas curtas. A promoção, a captura e a ameaça seguem os instantes do portal, do impacto e da animação do rei. O mate e a conclusão de uma lição têm finais próprios. O LEDC sustenta a nota enquanto o laço varre a matriz e envia blocos aos OLEDs. Um evento novo pode substituir o som em curso. Pausas e fim da sequência têm duty zero.
+- **Som e LEDs.** Verde acompanha a prontidão, amarelo a espera e vermelho a correção. A promoção, a captura e a ameaça seguem os instantes do portal, do impacto e da animação do rei. O mate e a conclusão de uma lição têm finais próprios. A tarefa de síntese usa o DAC com DMA e devolve a saída ao ponto médio após o último bloco. Um evento novo pode substituir o som em curso.
 - **OLEDs.** Dois buffers do mesmo instante permanecem fixos até o fim do envio. O driver intercala blocos de até 32 bytes a 100 kHz ou 64 bytes a 400 kHz, envia diferenças e atualiza o cache após ACK. Cada transação tem timeout de 12 ms. Um painel que volta a responder é reinicializado e recebe as oito páginas antes de acender. A sondagem ocorre a cada três segundos. `tecnico` mostra frequência, endereço e estado. O renderizador agenda até 25 quadros por segundo e termina o envio do par antes de compor outro.
 
 ## Registro e protocolo

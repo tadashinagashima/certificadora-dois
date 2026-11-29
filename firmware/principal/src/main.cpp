@@ -5,6 +5,7 @@
 #include "../../BoardHardware.h"
 #include "Display.h"
 #include "GameAudio.h"
+#include "../../ArcadeSound.h"
 #include <esp_random.h>
 
 SET_LOOP_TASK_STACK_SIZE(32 * 1024);
@@ -13,8 +14,9 @@ namespace {
 principal::SerialGame* game = nullptr;
 principal::LineReceiver receiver;
 board::Hardware hardware;
-principal::GameAudio sound;
-uint32_t scans = 0, failedScans = 0, maxGap = 0, rawChanges = 0;
+principal::GameAudio audio;
+board::ArcadeSound sound;
+uint32_t scans = 0, failedScans = 0, maxGap = 0, windowGap = 0, rawChanges = 0;
 chessboard::Occupancy lastRaw = 0;
 std::uint32_t lastScan = 0, lastRetry = 0, lastGood = 0;
 bool retryScan = false;
@@ -35,7 +37,11 @@ void acquire() {
   chessboard::Occupancy raw;
   if (hardware.ready() && hardware.scan(raw)) {
     const auto completed = millis();
-    if (scans) maxGap = std::max(maxGap, uint32_t(completed - lastGood));
+    if (scans) {
+      const uint32_t gap = completed - lastGood;
+      maxGap = std::max(maxGap, gap);
+      windowGap = std::max(windowGap, gap);
+    }
     if (retryScan && completed - lastGood > board::MAX_SAMPLE_GAP_MS)
       game->app().inputLost();
     retryScan = false;
@@ -60,12 +66,15 @@ void acquire() {
 void respond(const std::string& line) {
   char info[256];
   if (line == "metrics") {
-    std::snprintf(info, sizeof(info), "METRICS heap_bytes=%u heap_min_bytes=%u stack_free_bytes=%u scans=%u raw_changes=%u failed_scans=%u max_gap_ms=%u oled_frames=%u pwm=%u duty=%u\n",
+    std::snprintf(info, sizeof(info), "METRICS heap_bytes=%u heap_min_bytes=%u stack_free_bytes=%u scans=%u raw_changes=%u failed_scans=%u max_gap_ms=%u window_gap_ms=%u oled_frames=%u dac=%u render_max_us=%u\n",
         unsigned(ESP.getFreeHeap()), unsigned(ESP.getMinFreeHeap()),
         unsigned(uxTaskGetStackHighWaterMark(nullptr)), unsigned(scans), unsigned(rawChanges),
-        unsigned(failedScans), unsigned(maxGap), unsigned(principal::display::completedFrames()),
-        unsigned(sound.ready()), unsigned(sound.ready() ? ledcRead(board::SPEAKER_PIN) : 0));
+        unsigned(failedScans), unsigned(maxGap), unsigned(windowGap), unsigned(principal::display::completedFrames()),
+        unsigned(sound.ready()), sound.maxRenderUs());
+    windowGap = 0;
     reply = info;
+  } else if (line == "som") {
+    reply = sound.ready() ? std::string("SOM ") + sound.audition() + "\n" : "ERROR Audio\n";
   } else if (line == "oled 100" || line == "oled 400") {
     const bool ready = principal::display::setFrequency(line == "oled 100" ? 100000 : 400000);
     reply = ready ? "OK oled\n" : "ERROR OledBus\n";
@@ -139,7 +148,7 @@ void loop() {
   const bool scanned = now - lastScan >= board::SCAN_INTERVAL_MS;
   if (scanned) acquire();
   serviceConsole(scanned);
-  sound.update(game->app(), millis());
+  sound.play(audio.update(game->app(), millis()));
   hardware.indicate(game->app().indicators(millis()));
   principal::display::update(game->app(), millis());
   delay(1);

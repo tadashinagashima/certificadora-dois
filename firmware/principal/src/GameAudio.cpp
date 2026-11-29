@@ -3,18 +3,19 @@
 
 namespace principal {
 
-void GameAudio::update(const BoardApp& app, std::uint32_t now) {
+board::Cue GameAudio::update(const BoardApp& app, std::uint32_t now) {
   using namespace chessboard;
   using namespace arcade;
   using board::Cue;
+  Cue cue = Cue::None;
   const auto& move = app.lastMove();
   const bool finished = app.record().finished();
   if (move.from != kInvalidSquare && moveAt_ != app.lastMoveAt()) {
     moveAt_ = app.lastMoveAt();
     beat_ = Beat::Impact;
-    speaker_.play(Cue::Move, now);
+    cue = Cue::Move;
   } else if (finished && !finished_) {
-    speaker_.play(Cue::Finish, now);  // Manual ending, outside a move replay.
+    cue = Cue::Finish;  // Manual ending, outside a move replay.
     beat_ = Beat::Done;
   }
   finished_ = finished;
@@ -30,10 +31,10 @@ void GameAudio::update(const BoardApp& app, std::uint32_t now) {
   if (issue != previous_) {
     if (issue == ConfirmationStatus::NoLegalMatch || issue == ConfirmationStatus::UnexpectedMove ||
         issue == ConfirmationStatus::UnreliableInput)
-      speaker_.play(Cue::Correct, now);
+      cue = Cue::Correct;
     if (issue == ConfirmationStatus::VerifyCapture || issue == ConfirmationStatus::PromotionRequired ||
         issue == ConfirmationStatus::UnexpectedPromotion || issue == ConfirmationStatus::Incomplete)
-      speaker_.play(Cue::Prompt, now);
+      cue = Cue::Prompt;
     previous_ = issue;
   }
 
@@ -44,30 +45,30 @@ void GameAudio::update(const BoardApp& app, std::uint32_t now) {
     const bool castle = isCastling(app.game().position().pieceAt(move.to), move);
     const auto impact = promotion ? portalMs : castle ? rookMs : app.lastEnPassant() ? passMs : impactMs;
     if (age >= impact) {
-      if (promotion) speaker_.play(Cue::Promote, now);
-      else if (castle) speaker_.play(Cue::Castle, now);
-      else if (app.lastEnPassant()) speaker_.play(Cue::EnPassant, now);
-      else if (app.lastVictim() != Piece::Empty) speaker_.play(Cue::Capture, now);
+      if (promotion) cue = Cue::Promote;
+      else if (castle) cue = Cue::Castle;
+      else if (app.lastEnPassant()) cue = Cue::EnPassant;
+      else if (app.lastVictim() != Piece::Empty) cue = Cue::Capture;
       beat_ = promotion && app.lastVictim() != Piece::Empty ? Beat::PromotionHit : Beat::Threat;
     }
   }
   if (beat_ == Beat::PromotionHit && age >= promotionHitMs) {
-    speaker_.play(Cue::Capture, now);
+    cue = Cue::Capture;
     beat_ = Beat::Threat;
   }
   if (beat_ == Beat::Threat && age >= replayMs(check)) {
-    if (check) speaker_.play(Cue::Check, now);
+    if (check) cue = Cue::Check;
     beat_ = finished ? Beat::Ending : Beat::Done;
   }
   if (beat_ == Beat::Ending) {
     const bool mate = app.game().ending().reason == EndReason::Checkmate;
     const auto delay = mate ? crownMs : check ? threatMs(false) : 0;
     if (age >= replayMs(check) + delay) {
-      speaker_.play(mate ? Cue::Mate : app.lessonComplete() ? Cue::Lesson : Cue::Finish, now);
+      cue = mate ? Cue::Mate : app.lessonComplete() ? Cue::Lesson : Cue::Finish;
       beat_ = Beat::Done;
     }
   }
-  speaker_.update(now);
+  return cue;
 }
 
 } // namespace principal

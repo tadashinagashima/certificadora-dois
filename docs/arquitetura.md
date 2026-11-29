@@ -10,8 +10,9 @@ flowchart LR
     X <-->|Wire 21/22| E[ESP32]
     PC[Terminal no computador] <-->|USB serial| E
     PC --> PGN[Arquivo PGN]
-    E -.-> S[LEDs verde, amarelo e vermelho]
-    E -->|PWM GPIO23| A[Alto-falante passivo]
+    E -.->|18 / 19 / 27| S[LEDs verde, amarelo e vermelho]
+    E -->|DAC1 GPIO25| U[Seguidor TLV9061]
+    U -->|22 µF e 330 Ω| A[Alto-falante passivo]
     E -.->|Wire1 32/33| O[OLED esquerdo 0x3D e direito 0x3C]
 ```
 
@@ -28,7 +29,7 @@ A montagem adota USB do computador, regulador da DevKit V1, matriz direta e oito
 | `BoardApp` | Filtrar sensores, atualizar sinais e coordenar Controle/Registro. |
 | `terminal.py` | Operar a partida, conferir o PGN recebido e publicá-lo no computador. |
 | `ArcadeDisplay` / `Display` | Compor as duas imagens do jogo e enviar os buffers aos OLEDs em Wire1. |
-| `GameAudio` / `ArcadeSound` | Selecionar o efeito pelo estado e pelo instante da animação. O reprodutor PWM também atende ao diagnóstico. |
+| `GameAudio` / `ArcadeSound` | Selecionar o efeito pelo estado e pelo instante da animação. A tarefa de áudio mistura as vozes de ChipSynth e envia PCM para o DAC por DMA. O diagnóstico compartilha esse reprodutor. |
 | `SerialGame` | Console e comandos do simulador; não recebe entradas simuladas na aplicação física. |
 | `main.cpp` / simulador | Adaptar GPIO e Serial ou ocupações simuladas e stdin/stdout à mesma aplicação. |
 

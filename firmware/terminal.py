@@ -35,11 +35,12 @@ HELP = """Comandos de partida
   repetir           Reinicia a montagem da lição atual.
   nomes             Escolhe os nomes exibidos no letreiro do OLED.
   new               Abre uma partida após encerrar e salvar a anterior.
-  D / T / B / C     Uma tecla escolhe e conclui a promoção.
+  D / T / B / C     Uma tecla escolhe a peça na promoção do jogador.
   finish            Encerra e salva o PGN.
   resign white|black  Registra abandono das brancas ou pretas e salva.
   status / pgn      Consulta os sensores e a posição / exibe o registro.
   maquina / local    Máquina joga de pretas / dois jogadores. Mantém a posição.
+  som               Toca o próximo efeito na placa para avaliação.
   oled 100|400      Seleciona a frequência dos OLEDs em kHz.
   tecnico           Mostra o status bruto da placa, incluindo FEN e diagnóstico.
   save              Tenta novamente uma gravação pendente.
@@ -52,17 +53,18 @@ HINTS = {
     "CONFIRM Incomplete": "Complete o movimento na mesa.",
     "CONFIRM Settling": "A leitura ainda oscila. Centralize as peças. A confirmação está pendente.",
     "CONFIRM Accepted": "Lance aceito.",
-    "CONFIRM UnexpectedMove": "Ajuste as peças para o lance indicado e confirme novamente.",
+    "CONFIRM UnexpectedMove": "Ajuste as peças para o lance indicado.",
     "CONFIRM NoMove": "Nenhum movimento detectado.",
     "CONFIRM PromotionRequired": "Pressione D, T, B ou C.",
     "CONFIRM UnreliableInput": "Aguarde os sensores e reponha a última posição aceita.",
-    "CONFIRM NoLegalMatch": "Lance inválido. Corrija diretamente na mesa e pressione Enter.",
-    "CONFIRM Ambiguous": "Movimento inconclusivo. Ajuste as peças e confirme novamente.",
+    "CONFIRM NoLegalMatch": "Lance inválido. Corrija diretamente na mesa.",
+    "CONFIRM Ambiguous": "Movimento inconclusivo. Confira as casas indicadas.",
     "CONFIRM PositionMismatch": "Reponha as peças na última posição aceita.",
     "ERROR SavePending": "Use save antes de iniciar outra partida.",
     "ERROR Command": "Comando desconhecido. Digite ajuda para ver as opções.",
     "ERROR ActiveGame": "Use finish para salvar esta partida antes de abrir outra mesa.",
     "ERROR Tutorial": "Escolha tutorial roque, tutorial promocao ou tutorial en-passant.",
+    "ERROR Audio": "DAC indisponível. Consulte metrics.",
     "ERROR OledBus": "Falha ao iniciar Wire1. Consulte tecnico para verificar as telas.",
     "ERROR Promotion": "Leve o peão à última fileira e pressione D, T, B ou C.",
     "ERROR PlayerName": "Use até 24 letras, números, espaços, pontos, apóstrofos ou hífens.",
@@ -199,7 +201,7 @@ def show_position(lines, notice=""):
         else:
             rail.append(f"Seleção: {flags['promotion']}   ·   Aguardando o pouso.")
     elif "CORRECT" in sections:
-        rail += [colored("CORRIJA NA MESA", RED), move.replace(">", " → ") if move else "Ajuste a peça. Enter confirma."]
+        rail += [colored("CORRIJA NA MESA", RED), route.replace(">", " → ") if route else "Ajuste a peça na mesa."]
         if placement:
             rail.append(placement)
     elif io.get("pending") == "1":

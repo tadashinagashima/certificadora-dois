@@ -57,8 +57,20 @@ for index, (gpio, value, color) in enumerate([
     assert {pins[resistor, '1'], pins[resistor, '2']} == {gpio, pins[led, '2']}
     expected(led, 1, 'GND')
 assert components['R10'] == '330' and components['LS1'] == 'Headset 32,6 Ω'
-assert {pins['R10','1'], pins['R10','2']} == {'SPEAKER_PWM', pins['LS1','1']}
-assert len(nets[pins['LS1','1']]) == 2
+assert components['U2'] == 'TLV9061DBV' and components['R24'] == '100k'
+assert components['C5'] == '100n' and components['C6'] == '22u X7R'
+assert nets['SPEAKER_DAC'] == {('A1','L8'), ('U2','3'), ('R24','1')}
+expected('R24', 2, 'GND')
+for ref, high, low in [('U2',5,2), ('C5',1,2)]:
+    expected(ref, high, '3V3_IO')
+    expected(ref, low, 'GND')
+buffer = pins['U2','1']
+assert ('U2','4') in nets[buffer] and len(nets[buffer]) == 3
+coupling = {pins['C6','1'], pins['C6','2']}
+series = {pins['R10','1'], pins['R10','2']}
+assert buffer in coupling and len(coupling & series) == 1
+assert len(nets[next(iter(coupling & series))]) == 2
+assert pins['LS1','1'] in series and len(nets[pins['LS1','1']]) == 2
 expected('LS1', 2, 'GND')
 for ref in ('J2', 'J3'):
     for p, n in enumerate(('GND', '3V3_IO', 'OLED_SCL', 'OLED_SDA'), 1):
@@ -75,7 +87,7 @@ source=doc.find("./components/comp[@ref='A1']/libsource")
 part=doc.find(f"./libparts/libpart[@lib='{source.get('lib')}'][@part='{source.get('part')}']")
 actual_header={p.get('num'):p.get('name') for p in part.findall('./pins/pin')}
 assert len(part.findall('./pins/pin'))==30 and actual_header==expected_header,('DevKit 30-pin header',actual_header)
-connections={'L6':'OLED_SDA','L7':'OLED_SCL','L8':'LED_GREEN','L9':'LED_YELLOW','L10':'LED_RED','R1':'SPEAKER_PWM','L11':'MCP_RESET','L14':'GND','R2':'I2C_SCL','R5':'I2C_SDA','R14':'GND','R15':'3V3_IO'}
+connections={'L6':'OLED_SDA','L7':'OLED_SCL','R7':'LED_GREEN','R6':'LED_YELLOW','L10':'LED_RED','L8':'SPEAKER_DAC','L11':'MCP_RESET','L14':'GND','R2':'I2C_SCL','R5':'I2C_SDA','R14':'GND','R15':'3V3_IO'}
 for p,n in connections.items():expected('A1',p,n)
 for p in expected_header.keys()-connections.keys():
     assert nets[pins['A1',p]]=={('A1',p)} and 'no_connect' in pin_types['A1',p],('unused DevKit pin must be NC',p)
@@ -92,7 +104,7 @@ for const, ref, side in [('OLED_LEFT_ADDRESS', 'J2', 'esquerdo'), ('OLED_RIGHT_A
 for constant, expected_net in {
     "SDA_PIN": "I2C_SDA", "SCL_PIN": "I2C_SCL", "MCP_RESET_PIN": "MCP_RESET",
     "OLED_SDA_PIN": "OLED_SDA", "OLED_SCL_PIN": "OLED_SCL",
-    "LED_GREEN": "LED_GREEN", "LED_RED": "LED_RED", "LED_YELLOW": "LED_YELLOW", "SPEAKER_PIN": "SPEAKER_PWM",
+    "LED_GREEN": "LED_GREEN", "LED_RED": "LED_RED", "LED_YELLOW": "LED_YELLOW", "SPEAKER_PIN": "SPEAKER_DAC",
 }.items():
     gpio = "GPIO" + constants[constant]
     found = [n for n in nodes if n["ref"] == "A1" and n.get("pinfunction", "").split("_")[0] == gpio]

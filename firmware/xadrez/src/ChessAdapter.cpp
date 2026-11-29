@@ -39,11 +39,6 @@ bool findLegal(thc::ChessRules& position, const Move& candidate, thc::Move& sele
 
 }  // namespace
 
-void ChessAdapter::reset() {
-  // THC's Init() alone resets history, not the board.
-  rules_ = thc::ChessRules{};
-}
-
 bool ChessAdapter::loadFen(const char* fenText) {
   if (!fenText) return false;
   thc::ChessRules position;
@@ -109,12 +104,6 @@ Move ChessAdapter::computerMove() const {
   thc::MOVELIST ranked;
   position.GenLegalMoveListSorted(&ranked);
   return ranked.count ? fromThc(ranked.moves[0]) : Move{};
-}
-
-bool ChessAdapter::isLegal(const Move& move) const {
-  auto position = rules_;
-  thc::Move selected;
-  return findLegal(position, move, selected);
 }
 
 bool ChessAdapter::san(const Move& move, std::string& output) const {

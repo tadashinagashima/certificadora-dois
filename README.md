@@ -4,7 +4,7 @@ Projeto de Engenharia de Computação da UTFPR, Câmpus Cornélio Procópio, par
 
 ![Os dois OLEDs durante uma partida, da vez das brancas à captura em D5](docs/preview/partida.gif)
 
-[Ver os dois OLEDs com o áudio da apresentação · 16 segundos](docs/preview/sons-do-tabuleiro.mp4) · [Ouvir Oficina e Madeira no mesmo trecho](docs/firmware.md#ouvir-e-avaliar-os-efeitos)
+[Ver os dois OLEDs com o áudio da apresentação · 16 segundos](docs/preview/sons-do-tabuleiro.mp4) · [Ouvir os efeitos e a bolha da captura](docs/firmware.md#ouvir-e-avaliar-os-efeitos)
 
 ## Jogar no protótipo
 
@@ -16,7 +16,7 @@ Projeto de Engenharia de Computação da UTFPR, Câmpus Cornélio Procópio, par
 
 A confirmação pede **500 ms de estabilidade** da posição final. Se você já terminou e aguardou, Enter aproveita o tempo transcorrido.
 
-Siga o gesto e a casa nos OLEDs. Um som curto de couro e o LED vermelho acompanham uma rejeição. **Corrija na mesa** permite ajustar um lance diretamente e confirmar de novo. **Confira a captura** pede que você erga e recoloque a peça que capturou se o destino continuar em dúvida. Se a falha de leitura persistir, **Reponha a posição** mostra a última montagem aceita.
+Siga o gesto e a casa nos OLEDs. Um aviso curto descendente e o LED vermelho acompanham uma rejeição. **Corrija na mesa** permite ajustar um lance diretamente e confirmar de novo. **Confira a captura** pede que você erga e recoloque a peça que capturou se o destino continuar em dúvida. Se a falha de leitura persistir, **Reponha a posição** mostra a última montagem aceita.
 
 Em **Tutorial**, cada lição tem montagem própria, movimentos guiados e um fim. O roque exercita os dois lados do tabuleiro. A promoção pede uma torre. O en passant começa com o avanço duplo preto que cria a oportunidade de captura. Ao concluir, pressione 2 para escolher outra lição ou use `repetir`. Os tutoriais dispensam a gravação de arquivo. [Roteiro de apresentação com peças e lances](docs/firmware.md#roteiro-de-apresentação).
 
@@ -41,6 +41,18 @@ finish
 ```
 
 `confirm` equivale ao Enter em branco. O terminal informa o caminho de um novo arquivo em `build/partidas/`, com o corpo `1. e4 *`. Use `pgn` para consultar, `new` para começar outra partida e `sair` para fechar o terminal. A opção `--destino CAMINHO` escolhe outra pasta.
+
+## Testes de regressão
+
+A partir de um clone limpo, com CMake 3.20+, compilador com suporte a C++17 para os testes de periféricos e Python 3.9+, execute na raiz:
+
+```powershell
+cmake -S firmware -B firmware/build -DBUILD_TESTING=ON
+cmake --build firmware/build --config Release
+ctest --test-dir firmware/build -C Release --output-on-failure
+```
+
+A suíte usa o simulador, o leitor de teclas do terminal e substitutos locais de I²C e DMA. Exercita gestos, promoções, falhas na gravação do PGN, orientação dos OLEDs e reprodução sonora. As dependências dos testes acompanham o código ou a biblioteca padrão. Para compilar apenas o simulador C++14, use `-DBUILD_TESTING=OFF`.
 
 ## Guias do projeto
 

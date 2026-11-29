@@ -25,8 +25,10 @@ bool BoardApp::start(const ChessAdapter& initial, const Tutorial* lesson) {
   if (lesson_) computerMode_ = false;
   issue_ = ConfirmationStatus::NoMove;
   lastEnPassant_ = requalifying_ = false;
+  replay_ = false;
   lastMoveAt_ = 0;
   lastMove_ = {};
+  lastVictim_ = Piece::Empty;
   updateSuggestion();
   return true;
 }
@@ -35,7 +37,7 @@ void BoardApp::setComputerMode(bool enabled) {
   if (computerMode_ != enabled) {
     intent_ = 0;
     changed_ = true;
-    if (haveStable_) game_.resumeObservation(filtered_, lastSample_);
+    if (haveStable_) game_.resumeObservation(filtered_);
   }
   computerMode_ = enabled;
   updateSuggestion();
@@ -67,12 +69,14 @@ std::string BoardApp::suggestedCoordinates() const {
 }
 
 void BoardApp::restartSampling() {
+  replay_ = false;
   haveRaw_ = haveStable_ = false;
   changed_ = requalifying_ = true;
   intent_ = 0;
 }
 
 void BoardApp::inputLost() {
+  replay_ = false;
   if (game_.state() != GameState::AwaitingPosition && game_.state() != GameState::Finished)
     issue_ = ConfirmationStatus::UnreliableInput;
   intent_ = 0;
@@ -97,7 +101,10 @@ void BoardApp::sample(Occupancy raw, std::uint32_t now) {
   const Occupancy brief = officialMask & previous & filtered_ & ~raw_ & raw;
   raw_ = raw;
   const bool transition = filtered_ != previous;
-  if (transition) positionSince_ = now;
+  if (transition) {
+    positionSince_ = now;
+    replay_ = false;
+  }
   if (!haveStable_ && raw != filtered_) return;
   haveStable_ = true;
   const bool official = filtered_ == officialMask;
@@ -107,9 +114,9 @@ void BoardApp::sample(Occupancy raw, std::uint32_t now) {
   const auto oldState = game_.state();
   const bool recovered = requalifying_;
   if (recovered) {
-    game_.resumeObservation(filtered_, now);
+    game_.resumeObservation(filtered_);
     requalifying_ = false;
-  } else game_.observe(filtered_, now, brief);
+  } else game_.observe(filtered_, brief);
   if (game_.state() == GameState::Finished || game_.state() == GameState::AwaitingPosition) return;
   if (official) {
     if (transition || recovered) game_.clearAttempt();
@@ -191,6 +198,7 @@ ConfirmationStatus BoardApp::evaluate(std::uint32_t now) {
       fault_ = recorded;
       return ConfirmationStatus::ApplyFailed;
     }
+    replay_ = true;
     lastMove_ = confirmation.move;
     lastMoveAt_ = now;
     const Move& move = confirmation.move;
@@ -233,6 +241,7 @@ bool BoardApp::finish(bool resignation, Color player) {
   game_ = std::move(next);
   fault_ = RecordStatus::Ok;
   intent_ = 0;
+  replay_ = false;
   suggestion_ = {};
   issue_ = ConfirmationStatus::NoMove;
   return true;
@@ -242,8 +251,7 @@ Indicators BoardApp::indicators(std::uint32_t now) const {
   Indicators out;
   const auto state = game_.state();
   if (fault_ != RecordStatus::Ok || state == GameState::AwaitingPosition ||
-      issue_ == ConfirmationStatus::UnreliableInput || issue_ == ConfirmationStatus::NoLegalMatch ||
-      issue_ == ConfirmationStatus::UnexpectedMove)
+      issue_ == ConfirmationStatus::UnreliableInput || needsCorrection())
     out.red = true;
   else if (state == GameState::Finished) {
     out.green = !savePending();

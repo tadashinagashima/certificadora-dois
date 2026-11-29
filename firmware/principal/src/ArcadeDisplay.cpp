@@ -358,7 +358,14 @@ void render(Frame& left, Frame& right, const BoardApp& app, std::uint32_t now) {
     return;
   }
   const auto issue = app.issue();
-  if (issue == ConfirmationStatus::NoLegalMatch || issue == ConfirmationStatus::UnexpectedMove ||
+  if (issue == ConfirmationStatus::VerifyCapture || issue == ConfirmationStatus::UnreliableInput) {
+    header(left, issue == ConfirmationStatus::VerifyCapture ? "CAPTURA" : "LEITURA");
+    left.center("CONFIRA A MESA", 30);
+    boardMap(right, observed, expected ^ observed, now);
+    right.text("ENTER", 67, 29);
+    return;
+  }
+  if (app.needsCorrection() ||
       issue == ConfirmationStatus::Incomplete || issue == ConfirmationStatus::Settling) {
     const Move& guided = app.suggestedMove();
     const bool hasGuide = guided.from < 64;
@@ -381,7 +388,7 @@ void render(Frame& left, Frame& right, const BoardApp& app, std::uint32_t now) {
     right.text(hint, 63, 49);
     return;
   }
-  if (ply && observed == expected) {
+  if (app.replayActive()) {
     const bool check = game.positionStatus().inCheck;
     const bool mate = game.ending().reason == EndReason::Checkmate;
     const unsigned moveTime = replayMs(check);

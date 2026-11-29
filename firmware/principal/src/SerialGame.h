@@ -11,7 +11,11 @@ constexpr char protocolVersion[] = "4";
 // Console adapter; simulated inputs are explicitly disabled on the physical board.
 class SerialGame {
  public:
-  SerialGame(bool simulation, std::uint64_t bootId) : simulation_(simulation), bootId_(bootId) {}
+#ifdef ARDUINO
+  explicit SerialGame(std::uint64_t bootId) : bootId_(bootId) {}
+#else
+  SerialGame(bool simulation, std::uint64_t bootId) : simulated_(simulation), bootId_(bootId) {}
+#endif
   std::string command(const std::string& line, std::uint32_t now);
   BoardApp& app() { return app_; }
 
@@ -23,12 +27,21 @@ class SerialGame {
   std::string end(bool resignation, chessboard::Color player);
   std::string status() const;
   std::string fault(chessboard::RecordStatus error);
-  void advance(std::uint32_t duration);
+  struct SimulatedInput {
+    std::uint32_t sampledAt = 0;
+    chessboard::Occupancy raw = 0;
+    bool available = false;
+  };
+  void advance(SimulatedInput& input, std::uint32_t duration);
   BoardApp app_;
-  bool simulation_;
-  std::uint32_t now_ = 0, simSampleAt_ = 0;
-  chessboard::Occupancy simRaw_ = 0;
-  bool simAvailable_ = false;
+#ifdef ARDUINO
+  static constexpr SimulatedInput* simulation() { return nullptr; }
+#else
+  const bool simulated_;
+  SimulatedInput input_;
+  SimulatedInput* simulation() { return simulated_ ? &input_ : nullptr; }
+#endif
+  std::uint32_t now_ = 0;
   std::uint64_t bootId_;
   std::uint32_t session_ = 1;
 };

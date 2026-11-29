@@ -142,25 +142,28 @@ std::string SerialGame::fault(RecordStatus error) {
 }
 
 std::string SerialGame::start(const std::string& scenario, const Tutorial* lesson) {
-  if (!simulation_ && scenario != "start") return "ERROR SimulationOnly\n";
-  const Scenario* selected = nullptr;
-  for (const auto& item : scenarios) if (scenario == item.id) selected = &item;
-  if (!selected) return "ERROR Scenario\n";
+  auto* sim = simulation();
+  if (!sim && scenario != "start") return "ERROR SimulationOnly\n";
+  const char* fen = lesson ? lesson->fen : nullptr;
+  if (sim && scenario != "start") {
+    for (const auto& item : scenarios) if (scenario == item.id) fen = item.fen;
+    if (!fen) return "ERROR Scenario\n";
+  }
   if (app_.savePending()) return "ERROR SavePending\n";
   if (!app_.tutorial() && app_.record().plyCount() && !app_.record().finished()) return "ERROR ActiveGame\n";
   ChessAdapter initial;
-  const char* fen = lesson ? lesson->fen : selected->fen;
   if (fen && !initial.loadFen(fen)) return "ERROR Fixture\n";
   if (!app_.start(initial, lesson)) return fault(app_.fault());
-  simAvailable_ = false;
+  if (sim) sim->available = false;
   ++session_;
   return lesson ? std::string("OK tutorial ") + lesson->id + "\n" : "OK new " + scenario + "\n";
 }
 
 std::string SerialGame::confirm() {
-  if (simulation_ && simAvailable_) {
+  auto* sim = simulation();
+  if (sim && sim->available) {
     const auto start = now_;
-    do { advance(board::SCAN_INTERVAL_MS); }
+    do { advance(*sim, board::SCAN_INTERVAL_MS); }
     while (!app_.settled(now_) && now_ - start < board::CONFIRM_WAIT_MS);
   }
   const auto result = app_.confirm(now_);
@@ -176,14 +179,14 @@ std::string SerialGame::end(bool resignation, Color player) {
   return "OK finish\n";
 }
 
-void SerialGame::advance(std::uint32_t duration) {
+void SerialGame::advance(SimulatedInput& input, std::uint32_t duration) {
   while (duration) {
     const auto step = duration > 5 ? 5U : duration;
     now_ += step;
     duration -= step;
-    if (simAvailable_ && now_ - simSampleAt_ >= board::SCAN_INTERVAL_MS) {
-      simSampleAt_ = now_;
-      app_.sample(simRaw_, now_);
+    if (input.available && now_ - input.sampledAt >= board::SCAN_INTERVAL_MS) {
+      input.sampledAt = now_;
+      app_.sample(input.raw, now_);
     }
   }
 }
@@ -227,8 +230,12 @@ std::string SerialGame::status() const {
   }
   if (app_.game().state() == GameState::AwaitingPosition && app_.issue() != ConfirmationStatus::NoMove)
     output += std::string("RESTORE ") + name(app_.issue()) + "\n";
-  else if (app_.issue() == ConfirmationStatus::NoLegalMatch || app_.issue() == ConfirmationStatus::UnexpectedMove)
+  else if (app_.needsCorrection())
     output += std::string("CORRECT ") + name(app_.issue()) + "\n";
+  else if (app_.game().state() == GameState::Tracking &&
+           (app_.issue() == ConfirmationStatus::VerifyCapture || app_.issue() == ConfirmationStatus::Incomplete ||
+            app_.issue() == ConfirmationStatus::UnreliableInput))
+    output += std::string("REVIEW ") + name(app_.issue()) + "\n";
   if (const auto* lesson = app_.tutorial()) {
     output += std::string("MODE tutorial\nLESSON ") + lesson->id + " " + std::to_string(lesson->count) + "\n";
     if (const auto* step = app_.step())
@@ -241,7 +248,7 @@ std::string SerialGame::status() const {
 }
 
 std::string SerialGame::command(const std::string& line, std::uint32_t now) {
-  if (!simulation_) now_ = now;
+  if (!simulation()) now_ = now;
   const bool wasPending = app_.savePending();
   auto reply = dispatch(line);
   if (app_.savePending() &&
@@ -258,6 +265,7 @@ std::string SerialGame::sessionId() const {
 }
 
 std::string SerialGame::dispatch(const std::string& line) {
+  auto* sim = simulation();
   // Exactly one optional argument; no partial parsing or silent suffixes.
   const auto separator = line.find(' ');
   const std::string verb = line.substr(0, separator);
@@ -274,8 +282,8 @@ std::string SerialGame::dispatch(const std::string& line) {
     return "ERROR Syntax\n";
   }
   if (verb == "help" && bare) {
-    if (!simulation_)
-      return "COMMANDS new, confirm, tutorial roque|promocao|en-passant|restart, mode cpu|local, oled 100|400, D|T|B|C, finish, resign white|black, save, status, pgn, metrics, help\n";
+    if (!sim)
+      return "COMMANDS new, confirm, tutorial roque|promocao|en-passant|restart, mode cpu|local, oled 100|400, D|T|B|C, finish, resign white|black, save, status, pgn, metrics, som, help\n";
     std::string text = "COMMANDS new [scenario], confirm, tutorial roque|promocao|en-passant|restart, sync, observe HEX16, lift SQ, place SQ, D|T|B|C, interrupt, finish, resign white|black, status, pgn, help\nSCENARIOS";
     for (const auto& item : scenarios) text += std::string(" ") + item.id;
     return text + "\nIO mode cpu|local, save, raw HEX16, wait MS\n";
@@ -313,12 +321,12 @@ std::string SerialGame::dispatch(const std::string& line) {
     return app_.saved() ? "OK saved\n" : "OK save\n";
   }
   if (verb == "raw" || verb == "wait") {
-    if (!simulation_) return "ERROR SimulationOnly\n";
+    if (!sim) return "ERROR SimulationOnly\n";
     if (verb == "raw") {
       Occupancy sample;
       if (!occupancy(arg, sample)) return "ERROR Observation\n";
-      simRaw_ = sample;
-      simAvailable_ = true;
+      sim->raw = sample;
+      sim->available = true;
     } else {
       unsigned value = 0;
       if (arg.empty() || arg.size() > 5) return "ERROR Number\n";
@@ -327,7 +335,7 @@ std::string SerialGame::dispatch(const std::string& line) {
         value = value * 10 + static_cast<unsigned>(ch - '0');
       }
       if (value > 60000) return "ERROR Number\n";
-      advance(value);
+      advance(*sim, value);
     }
     return "OK " + verb + "\n";
   }
@@ -336,9 +344,9 @@ std::string SerialGame::dispatch(const std::string& line) {
   if (app_.fault() != RecordStatus::Ok) return std::string("ERROR FaultLatched ") + name(app_.fault()) + "\n";
   if (verb == "confirm" && bare) return confirm();
   if (verb == "interrupt" && bare) {
-    if (!simulation_) return "ERROR SimulationOnly\n";
+    if (!sim) return "ERROR SimulationOnly\n";
     app_.inputLost();
-    simAvailable_ = false;
+    sim->available = false;
     return "OK interrupt\n";
   }
   if (bare && verb.size() == 1) {
@@ -349,7 +357,7 @@ std::string SerialGame::dispatch(const std::string& line) {
     }
   }
   if (verb == "sync" || verb == "observe" || verb == "lift" || verb == "place") {
-    if (!simulation_) return "ERROR SimulationOnly\n";
+    if (!sim) return "ERROR SimulationOnly\n";
     Occupancy value = 0;
     if (verb == "sync" && bare) value = app_.game().position().occupancy();
     else if (verb == "observe" && occupancy(arg, value)) { /* complete frame */ }
@@ -360,9 +368,9 @@ std::string SerialGame::dispatch(const std::string& line) {
       value = verb == "lift" ? attempt.currentOccupancy & ~bit : attempt.currentOccupancy | bit;
     } else return "ERROR Observation\n";
     if (app_.game().state() == GameState::Finished) return "ERROR GameFinished\n";
-    simRaw_ = value;
-    simAvailable_ = true;
-    advance(verb == "sync" ? board::POSITION_STABLE_MS + 2 * board::SCAN_INTERVAL_MS : 75);
+    sim->raw = value;
+    sim->available = true;
+    advance(*sim, verb == "sync" ? board::POSITION_STABLE_MS + 2 * board::SCAN_INTERVAL_MS : 75);
     return "OK observe\n";
   }
   return "ERROR Command\n";

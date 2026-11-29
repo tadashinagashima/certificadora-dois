@@ -35,6 +35,11 @@ class BoardApp {
   const Tutorial* tutorial() const { return lesson_; }
   const LessonStep* step() const;
   std::uint32_t lastMoveAt() const { return lastMoveAt_; }
+  bool replayActive() const { return replay_; }
+  bool needsCorrection() const {
+    using C = chessboard::ConfirmationStatus;
+    return issue_ == C::NoLegalMatch || issue_ == C::UnexpectedMove || issue_ == C::Ambiguous;
+  }
   chessboard::Piece lastVictim() const { return lastVictim_; }
   const chessboard::Move& lastMove() const { return lastMove_; }
   bool lastEnPassant() const { return lastEnPassant_; }
@@ -66,6 +71,7 @@ class BoardApp {
   bool changed_ = false, requalifying_ = false;
   const Tutorial* lesson_ = nullptr;
   chessboard::ConfirmationStatus issue_ = chessboard::ConfirmationStatus::NoMove;
+  bool replay_ = false;
   bool lastEnPassant_ = false;
   bool saved_ = false;
 };

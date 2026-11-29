@@ -13,7 +13,7 @@ class GameAudio {
  private:
   enum class Beat { Impact, PromotionHit, Threat, Ending, Done };
   Beat beat_ = Beat::Done;
-  std::uint32_t moveAt_ = 0;
+  std::uint32_t moveAt_ = 0, soundedAt_ = 0, durationMs_ = 0;
   chessboard::ConfirmationStatus previous_ = chessboard::ConfirmationStatus::NoMove;
   bool finished_ = false;
 };

@@ -42,4 +42,3 @@ fp-info-cache
 # Recursos locais de desenvolvimento
 .codex-attachments/
 .vs/
-/firmware/*/tests/

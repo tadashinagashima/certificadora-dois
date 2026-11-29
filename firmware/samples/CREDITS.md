@@ -1,19 +1,21 @@
 # Créditos das amostras
 
-Os quatro pacotes de Kenney são distribuídos sob CC0 1.0. Os nomes abaixo identificam os arquivos OGG de origem, sem a extensão. As entradas `impact…` pertencem a Impact Sounds e as `jingles_…` a Music Jingles. Os sons de livros, couro, tecido, moedas e rangidos vêm de RPG Audio. Os demais vêm de Interface Sounds. [Impact Sounds](https://kenney.nl/assets/impact-sounds) · [Music Jingles](https://kenney.nl/assets/music-jingles) · [RPG Audio](https://kenney.nl/assets/rpg-audio) · [Interface Sounds](https://kenney.nl/assets/interface-sounds) · [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/)
+As gravações de origem são distribuídas sob [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/). A edição, a conversão para PWM e as prévias acompanham a [licença MIT do projeto](../../LICENSE).
 
-O projeto recortou, afinou, filtrou e sobrepôs essas gravações, com envelopes e conversão para PWM feitos antes da compilação. As edições do projeto acompanham sua [licença MIT](../../LICENSE). O trailer de *Forager* serviu como referência artística. Todo o material audível nas duas mixagens provém dos pacotes listados.
-
-| Evento | Oficina · firmware | Madeira · prévia |
+| Evento | Som | Arquivo de origem e autor |
 | --- | --- | --- |
-| Lance | `impactWood_light_000`, `drop_002` | `bookPlace1`, `impactWood_light_001` |
-| Captura | `impactSoft_heavy_002`, `impactWood_medium_002`, `drop_004`, `handleCoins2` | `impactPlank_medium_002`, `impactSoft_medium_002`, `handleSmallLeather` |
-| Roque | `bookPlace2`, `handleSmallLeather`, `impactWood_light_003` | `impactWood_light_001`, `bookPlace2` |
-| En passant | `cloth2`, `drop_001`, `impactSoft_medium_002` | `bookFlip1`, `impactWood_light_003` |
-| Promoção | `drop_003`, `handleCoins2`, `impactGlass_light_003`, `jingles_STEEL04` | `impactMining_002`, `handleCoins`, `pluck_002` |
-| Xeque | `creak2`, `bong_001`, `impactWood_light_002` | `creak1`, `impactWood_medium_002` |
-| Xeque-mate | `bookClose`, `impactBell_heavy_001`, `handleCoins`, `jingles_STEEL00` | `impactWood_heavy_002`, `impactBell_heavy_001`, `jingles_PIZZI09` |
-| Conclusão da lição | `bookPlace2`, `bookFlip1`, `jingles_PIZZI09`, `drop_001` | `bookOpen`, `handleCoins2`, `pluck_002` |
-| Fim de partida | `bookClose`, `cloth2` | `bookPlace2`, `handleSmallLeather` |
-| Correção | `handleSmallLeather`, `back_003` | `creak2`, `impactSoft_medium_002` |
-| Conferência | `drop_002`, `impactGlass_light_003` | `impactWood_light_003`, `pluck_001` |
+| Lance | Clique seco | `click_002.ogg`, Kenney, Interface Sounds |
+| Captura | Bolha estourando | `pop.ogg`, farfadet46, *bubbles 'pop'* |
+| Roque | Passagem rápida pelo ar | `swish-8.wav`, artisticdude, Swishes Sound Pack |
+| En passant | Sopro leve seguido de bolha | `swish-1.wav`, artisticdude, e `pop.ogg`, farfadet46 |
+| Promoção | Brilho ascendente | `maximize_006.ogg`, Kenney, Interface Sounds |
+| Xeque | Alerta curto e grave | `bong_001.ogg`, Kenney, Interface Sounds |
+| Xeque-mate | Golpe de sino com cauda | `impactBell_heavy_001.ogg`, Kenney, Impact Sounds |
+| Conclusão da lição | Fecho de fanfarra em metais | Trecho final de `WinBrass.ogg`, Fupi, Win Jingle |
+| Encerramento manual | Fechamento suave | `close_002.ogg`, Kenney, Interface Sounds |
+| Correção | Resposta negativa | `error_003.ogg`, Kenney, Interface Sounds |
+| Conferência | Interrogação | `question_002.ogg`, Kenney, Interface Sounds |
+
+Cada evento usa um recorte de uma gravação, exceto o en passant, que reproduz seus dois gestos em sequência. Os recortes foram filtrados, ajustados em duração e convertidos em amostras mono a 24 kHz, com polarização local e entrada e saída em zero. O banco compilado contém o mesmo áudio usado no vídeo e nas prévias. [Ouvir os efeitos](../../docs/firmware.md#ouvir-e-avaliar-os-efeitos)
+
+**Fontes dos autores** · [Bolha de farfadet46](https://opengameart.org/content/bubbles-pop) · [Swishes de artisticdude](https://opengameart.org/content/swishes-sound-pack) · [Win Jingle de Fupi](https://opengameart.org/content/win-jingle) · [Interface Sounds de Kenney](https://kenney.nl/assets/interface-sounds) · [Impact Sounds de Kenney](https://kenney.nl/assets/impact-sounds)

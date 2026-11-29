@@ -29,15 +29,13 @@ class GameController {
   GameController() = default;
   explicit GameController(const ChessAdapter& initial);
 
-  void reset();
-  void observe(Occupancy occupancy, std::uint32_t timestampMs, Occupancy briefLandings = 0);
+  void observe(Occupancy occupancy, Occupancy briefLandings = 0);
   void markInputInterrupted();
-  void resumeObservation(Occupancy occupancy, std::uint32_t now);
+  void resumeObservation(Occupancy occupancy);
   Occupancy captureTargets() const { return captureTargets_; }
   void clearAttempt();
   ConfirmationResult review(const Move* expected, bool requested, bool machinePromotion = false);
   ConfirmationResult accept(const Move& candidate);
-  ConfirmationResult confirm(const Move* expected = nullptr);
   bool selectPromotion(Promotion selection);
   bool resign(Color player);
   bool finish();

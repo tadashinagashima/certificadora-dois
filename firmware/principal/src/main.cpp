@@ -136,7 +136,7 @@ void setup() {
   enableLoopWDT();
   Serial.printf("BOOT firmware=principal protocol=%s mode=physical\n", principal::protocolVersion);
   const auto bootId = (std::uint64_t{esp_random()} << 32) | esp_random();
-  static principal::SerialGame instance(false, bootId);
+  static principal::SerialGame instance(bootId);
   game = &instance;
   hardware.setup();
   sound.begin();

@@ -6,10 +6,6 @@ GameController::GameController(const ChessAdapter& initial) : position_(initial)
   checkAutomaticEnd();
 }
 
-void GameController::reset() {
-  *this = GameController{};
-}
-
 void GameController::leaveInteraction(GameState state, std::size_t evidenceFrom) {
   state_ = state;
   evidenceFrom_ = evidenceFrom;
@@ -24,7 +20,7 @@ void GameController::clearAttempt() {
   leaveInteraction(waiting ? GameState::Tracking : state_, 0);
 }
 
-void GameController::observe(Occupancy occupancy, std::uint32_t timestampMs, Occupancy briefLandings) {
+void GameController::observe(Occupancy occupancy, Occupancy briefLandings) {
   if (state_ == GameState::Finished) return;
 
   const Occupancy changed = tracker_.currentOccupancy() ^ occupancy;
@@ -33,7 +29,7 @@ void GameController::observe(Occupancy occupancy, std::uint32_t timestampMs, Occ
   if (allowed && (changed & ~allowed)) {
     leaveInteraction(GameState::Tracking, tracker_.frameCount());
   }
-  tracker_.observe(occupancy, timestampMs, briefLandings);
+  tracker_.observe(occupancy, briefLandings);
 
   if (state_ == GameState::AwaitingPosition &&
       occupancy == position_.occupancy()) {
@@ -43,13 +39,13 @@ void GameController::observe(Occupancy occupancy, std::uint32_t timestampMs, Occ
 }
 
 // Rebuild from the official board when intermediate observations are unavailable.
-void GameController::resumeObservation(Occupancy occupancy, std::uint32_t now) {
+void GameController::resumeObservation(Occupancy occupancy) {
   if (state_ != GameState::AwaitingPosition && state_ != GameState::Finished) {
     tracker_ = MoveTracker{};
-    tracker_.observe(position_.occupancy(), now);
+    tracker_.observe(position_.occupancy());
     leaveInteraction(GameState::Tracking, 0);
   }
-  observe(occupancy, now);
+  observe(occupancy);
 }
 
 void GameController::markInputInterrupted() {
@@ -65,7 +61,7 @@ ConfirmationResult GameController::review(const Move* expected, bool requested, 
     return {snapshot.reliable() ? ConfirmationStatus::PositionMismatch : ConfirmationStatus::UnreliableInput, {}};
   if (snapshot.historyOverflow && !snapshot.inputInterrupted && snapshot.readingAvailable) {
     if (!requested) return {ConfirmationStatus::UnreliableInput, {}};
-    resumeObservation(snapshot.currentOccupancy, 0);
+    resumeObservation(snapshot.currentOccupancy);
     snapshot = tracker_.snapshot();
   }
   if (state_ == GameState::AwaitingPromotion &&
@@ -131,11 +127,6 @@ ConfirmationResult GameController::accept(const Move& candidate) {
   state_ = GameState::Tracking;
   checkAutomaticEnd();
   return {ConfirmationStatus::Accepted, candidate};
-}
-
-ConfirmationResult GameController::confirm(const Move* expected) {
-  const auto result = review(expected, true);
-  return result.status == ConfirmationStatus::Ready ? accept(result.move) : result;
 }
 
 bool GameController::selectPromotion(Promotion selection) {

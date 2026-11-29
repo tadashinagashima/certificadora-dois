@@ -26,6 +26,7 @@ Panel right{{}, board::OLED_RIGHT_ADDRESS};
 uint32_t frequency = board::OLED_HZ, busAttempt = 0, frameAt = 0;
 bool busReady = false;
 uint32_t frames = 0;
+bool pairedFrame = false;
 
 uint8_t transfer(u8x8_t* device, uint8_t msg, uint8_t size, void* data) {
   Panel& panel = device == &left.device ? left : right;
@@ -131,12 +132,18 @@ void update(const BoardApp& app, uint32_t now) {
     return;
   }
   for (Panel* p : {&left, &right}) {
-    if (now - p->probed >= probeMs) { probe(*p, now); return; }
+    if (now - p->probed >= probeMs) {
+      if (!p->online) pairedFrame = false;
+      probe(*p, now);
+      if (!p->online) pairedFrame = false;
+      return;
+    }
   }
   if (!left.online && !right.online) return;
   if (!pending(left) && !pending(right)) {
     if (now - frameAt < 40) return;
     arcade::render(left.target, right.target, app, now);
+    pairedFrame = left.online && right.online;
     frameAt = now;
     left.offset = right.offset = 0;
   }
@@ -150,7 +157,7 @@ void update(const BoardApp& app, uint32_t now) {
     else if (pending(right)) flushChunk(right);
     leftTurn = !leftTurn;
   } while ((pending(left) || pending(right)) && micros() - start < 2400);
-  if ((left.online || right.online) && !pending(left) && !pending(right)) ++frames;
+  if (pairedFrame && left.online && right.online && !pending(left) && !pending(right)) ++frames;
 }
 } // namespace display
 } // namespace principal

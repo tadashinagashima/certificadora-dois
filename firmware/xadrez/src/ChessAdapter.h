@@ -45,7 +45,6 @@ struct PositionStatus {
 
 class ChessAdapter {
  public:
-  void reset();
 
   // Position setup clears repetition history; accepts THC's FEN dialect.
   bool loadFen(const char* fen);
@@ -57,7 +56,6 @@ class ChessAdapter {
   std::uint64_t occupancy() const;
   LegalMoves legalMoves() const;
   Move computerMove() const;
-  bool isLegal(const Move& move) const;
 
   // SAN is generated in the current position; failure leaves output unchanged.
   bool san(const Move& move, std::string& output) const;

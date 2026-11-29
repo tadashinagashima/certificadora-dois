@@ -145,6 +145,7 @@ def show_position(lines, notice=""):
     state, _, details = sections["STATE"].partition(" ")
     flags = dict(item.split("=", 1) for item in details.split())
     io = dict(item.split("=", 1) for item in sections["IO"].split())
+    sensors = dict(item.split("=", 1) for item in sections["OCC"].split())
     position, turn, *_, number = sections["FEN"].split()
     cpu = sections.get("MODE") == "cpu"
     lesson_info = sections.get("LESSON", "").split()
@@ -166,14 +167,22 @@ def show_position(lines, notice=""):
     print()
     rail = [colored(f"{number}  ·  {side}" + (f"  ·  {player}" if player else ""), CYAN),
             f"Último lance   {io['last']}", ""]
-    if state == "AwaitingCapture":
+    targets = []
+    if flags["fault"] != "Ok":
+        rail += [colored("REGISTRO", RED), "Use finish para encerrar." if flags["fault"] == "CapacityExceeded" else "Consulte tecnico."]
+    elif state != "Finished" and sensors["available"] == "0":
+        rail += [colored("AGUARDANDO LEITURA", YELLOW), "Confira a conexão da matriz."]
+    elif state == "AwaitingCapture":
         targets = sections.get("CAPTURE", "").upper().split()
         if placement:
             rail.append(placement)
         if "CAPTURE_READY" in sections:
             rail.append("Confirmando a captura.")
         else:
-            rail += [colored("CONFIRA A CAPTURA", YELLOW), "Erga e recoloque a peça no destino.", " ".join(targets)]
+            observed = int(sensors["observed"], 16)
+            raised = [sq for sq in targets if not observed & (1 << ((int(sq[1])-1)*8 + ord(sq[0])-ord("A")))]
+            action = "Recoloque a peça no destino." if raised else "Erga a peça no destino."
+            rail += [colored("CONFIRA A CAPTURA", YELLOW), action, " ".join(raised or targets)]
     elif state == "Finished":
         reason, result = sections["ENDING"].split()
         endings = {"Manual": "Encerramento manual", "Checkmate": "Xeque-mate", "Stalemate": "Afogamento",
@@ -190,7 +199,7 @@ def show_position(lines, notice=""):
             reason = {"Ambiguous": "Leitura ambígua", "NoLegalMatch": "Lance ilegal",
                       "UnexpectedMove": "Lance diferente do indicado", "UnreliableInput": "Leitura interrompida"}
             rail.append(reason.get(sections["RESTORE"], "Posição diferente da esperada"))
-        rail += [colored("REPONHA A POSIÇÃO" if restoring else "MONTAGEM", RED if restoring else YELLOW),
+        rail += [colored("REPONHA A POSIÇÃO" if restoring else "MONTAGEM", RED),
                  "Use o desenho como referência.", "Confira as peças e as cores."]
     elif state == "AwaitingPromotion":
         rail += [colored("PROMOÇÃO", YELLOW)]
@@ -200,6 +209,13 @@ def show_position(lines, notice=""):
             rail.append(f"Pressione {promotion}." if promotion else "Pressione D, T, B ou C.")
         else:
             rail.append(f"Seleção: {flags['promotion']}   ·   Aguardando o pouso.")
+    elif "REVIEW" in sections:
+        review = sections["REVIEW"]
+        if review == "Incomplete":
+            rail += ["Complete o gesto na mesa.", placement or sections.get("CUE", "")]
+        else:
+            reason = "Destino da captura por conferir." if review == "VerifyCapture" else "Leituras inconclusivas."
+            rail += [reason, "Confira a mesa e pressione Enter."]
     elif "CORRECT" in sections:
         rail += [colored("CORRIJA NA MESA", RED), route.replace(">", " → ") if route else "Ajuste a peça na mesa."]
         if placement:
@@ -403,9 +419,6 @@ def live_command(refresh, shortcut, prompt="xadrez> "):
             if key and key not in ("\x03", "\x04", "\x1a"):
                 action = shortcut(key, typed)
                 if action is None:
-                    if typed:
-                        print("\b \b" * len(typed), end="", flush=True)
-                        typed = ""
                     key = ""
                 elif action:
                     print(key)
@@ -476,8 +489,9 @@ def interact(writer, reader, args):
         if panel:
             # Ignore blinking indicators and intermediate lifts while a move is in flight.
             key = tuple(line.split(" frames=")[0] for line in lines
-                        if line.startswith(("STATE ", "FEN ", "CPU ", "MODE ", "WHITE_NAME ", "BLACK_NAME ", "OLED", "LESSON ", "RESTORE ", "TARGET ", "CUE ", "CAPTURE", "CORRECT ")))
+                        if line.startswith(("STATE ", "FEN ", "CPU ", "MODE ", "WHITE_NAME ", "BLACK_NAME ", "OLED", "LESSON ", "RESTORE ", "TARGET ", "CUE ", "CAPTURE", "CORRECT ", "REVIEW ")))
             key += (next((field for line in lines if line.startswith("IO ") for field in line.split() if field.startswith("pending=")), ""),)
+            key += (next((line.rsplit(" ", 1)[-1] for line in lines if line.startswith("OCC ")), ""),)
             if any(line.startswith("STATE AwaitingPosition") for line in lines):
                 key += tuple(line for line in lines if line.startswith("OCC "))
             if changes_only and key == last_panel and not (offer and save_offered):
@@ -490,6 +504,7 @@ def interact(writer, reader, args):
             show_position(lines, receipt or notice)
             print()
             if any(line.startswith("STATE AwaitingPromotion ") for line in lines):
+                print("[/] Digitar comando   [1] Posição   [3] PGN   [?] Ajuda")
                 return lines
             playing = any(line.startswith("STATE Tracking ") for line in lines)
             promotion_guided = any(line.startswith(("CPU ", "TARGET ")) and "=" in line for line in lines)
@@ -533,14 +548,17 @@ def interact(writer, reader, args):
         return execute("status", changes_only=True, save_offered=not pending)
 
     def shortcut(key, typed):
-        # A key can arrive between panel refreshes, including immediately
-        # after the first qualified landing.
+        if typed:
+            return False
+        if key in "123456?":
+            return True
+        if key.upper() not in PROMOTION_NAMES and key not in ("\r", "\n"):
+            return False
         state = send("status")
-        if any(line.startswith("STATE AwaitingPromotion ") for line in state):
-            if not any(line.startswith("CPU ") for line in state) and key.upper() in PROMOTION_NAMES:
-                return True
+        choosing = any(line.startswith("STATE AwaitingPromotion ") for line in state)
+        if choosing and key in ("\r", "\n"):
             return None
-        return not typed and key in "123456?"
+        return choosing and not any(line.startswith("CPU ") for line in state)
 
     while True:
         try:
@@ -549,6 +567,10 @@ def interact(writer, reader, args):
             else:
                 command = input(colored("xadrez> ", CYAN))
             command = command.strip()
+            if command.startswith("/"):
+                command = command[1:].strip()
+                if not command:
+                    continue
         except EOFError:
             break
         command = {"": "confirm", "1": "status", "2": "tutorial", "3": "pgn",

@@ -31,7 +31,7 @@ A montagem adota USB do computador, regulador da DevKit V1, matriz direta e oito
 | `terminal.py` | Operar a partida, conferir o PGN recebido e publicá-lo no computador. |
 | `ArcadeDisplay` / `Display` | Compor as duas imagens do jogo e enviar os buffers aos OLEDs em Wire1. |
 | `GameAudio` / `ArcadeSound` | Selecionar o efeito pelo estado e pelo instante da animação. A tarefa de áudio lê as gravações em flash e envia as larguras de pulso por I²S/DMA em GPIO25. O diagnóstico compartilha esse reprodutor. |
-| `SerialGame` | Console e comandos do simulador; não recebe entradas simuladas na aplicação física. |
+| `SerialGame` | Atender ao protocolo da partida. As posições de ensaio, a ocupação injetada e o relógio virtual pertencem à compilação nativa. |
 | `main.cpp` / simulador | Adaptar GPIO e Serial ou ocupações simuladas e stdin/stdout à mesma aplicação. |
 
 O firmware da partida e o diagnóstico usam o mesmo [driver da matriz](../firmware/BoardHardware.h). O simulador substitui os contatos por leituras com relógio virtual e usa o mesmo filtro e o mesmo protocolo da placa.

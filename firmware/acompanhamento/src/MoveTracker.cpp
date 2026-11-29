@@ -6,7 +6,7 @@ bool AttemptSnapshot::reliable() const {
   return initialized && readingAvailable && !historyOverflow && !inputInterrupted;
 }
 
-void MoveTracker::observe(Occupancy occupancy, std::uint32_t timestampMs, Occupancy brief) {
+void MoveTracker::observe(Occupancy occupancy, Occupancy brief) {
   if (!attempt_.initialized) {
     attempt_.initialOccupancy = occupancy;
     attempt_.currentOccupancy = occupancy;
@@ -33,7 +33,6 @@ void MoveTracker::observe(Occupancy occupancy, std::uint32_t timestampMs, Occupa
   FrameChanges& frame = attempt_.frames[attempt_.frameCount++];
   frame.removed = previous & ~occupancy;
   frame.added = occupancy & ~previous;
-  frame.timestampMs = timestampMs;
   frame.brief = brief;
 }
 

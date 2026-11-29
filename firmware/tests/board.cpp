@@ -140,6 +140,17 @@ int main() {
     r.wait(550);
     CHECK(r.app.game().state() == GameState::Tracking);
   }
+  {  // An isolated scan failure on the stationary starting board requalifies it.
+    Rig r;
+    r.wait(550);
+    CHECK(r.app.indicators(r.now).green);
+    r.app.restartSampling();
+    CHECK(r.app.indicators(r.now).yellow);
+    r.wait(520);  // First fresh sample at +25 ms, stable 500 ms later.
+    CHECK(r.app.indicators(r.now).yellow);
+    r.wait(5);
+    CHECK(r.app.indicators(r.now).green && r.app.record().plyCount() == 0);
+  }
   {  // A recovered scan discontinuity cannot supply a capture landing.
     Rig r;
     ChessAdapter pos;

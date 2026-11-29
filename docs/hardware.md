@@ -92,6 +92,8 @@ Usando 3,3 V ideais e a resistência contínua da bobina, a corrente de pulso ca
 
 Sem filtro externo, a tensão no pino continua pulsada. A portadora e suas bandas laterais chegam à carga. O headset atenua parte da energia fora da faixa audível, com resposta dependente da montagem. O vídeo e os arquivos de escuta representam a banda de áudio. Para medir no protótipo, referencie ambas as pontas do osciloscópio ao GND da placa e meça cada lado de R10. A diferença dividida por 330 Ω fornece a corrente instantânea. Confira a largura dos pulsos durante o som e o nível LOW em repouso. [Ensaio de áudio, aquisição e telas](firmware.md#avaliação-no-protótipo)
 
+**Ensaio opcional de volume.** R10 montado é de 330 Ω. Para ensaiar 220 Ω, desligue o USB, substitua somente R10 e mantenha a cápsula na mesma posição. Com 3,3 V ideais e 32,6 Ω na bobina, a corrente de pulso calculada passa de 9,1 para 13,1 mA. Isso equivale a +3,1 dB na tensão sobre a bobina para a mesma gravação. Compare à distância de jogo, no mesmo ambiente. Se medir a corrente, divida a queda em R10 pelo valor instalado. A ficha da Espressif especifica a corrente de saída sob condições de tensão e força de acionamento. A resposta acústica e a potência nominal da cápsula reaproveitada precisam ser verificadas na montagem. [Características elétricas do ESP32-WROOM-32, seção 5.3](https://documentation.espressif.com/esp32-wroom-32_datasheet_en.pdf)
+
 ## Mecânica e montagem
 
 A planilha `Parametros`, coluna B, controla o modelo; preservar aliases e fórmulas ao recomputar. Usa operações nativas de Part, sem complementos. Os valores abaixo são os parâmetros atuais do protótipo, sujeitos às medidas reais antes de fabricar:

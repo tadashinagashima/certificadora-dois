@@ -73,6 +73,12 @@ void respond(const std::string& line) {
         unsigned(sound.ready()), sound.faults(), sound.recoveries(), sound.lastError(), sound.maxRenderUs());
     windowGap = 0;
     reply = info;
+    const auto& failure = hardware.lastFailure();
+    if (failure.operation) {
+      std::snprintf(info, sizeof(info), "MCP_LAST ago_ms=%u col=%c wire=%d rx=%d op=%s\n",
+                    unsigned(millis() - failure.at), failure.file, failure.wire, failure.received, failure.operation);
+      reply += info;
+    }
   } else if (line == "som") {
     const char* cue = sound.audition();
     reply = cue ? std::string("SOM ") + cue + "\n" : "ERROR Audio\n";

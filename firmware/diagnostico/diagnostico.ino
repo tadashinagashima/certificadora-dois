@@ -16,8 +16,9 @@ void reportFault() {
   measurementColumnHeld = false;
   haveSnapshot = false;
   hardware.indicate({false, false, true});
-  Serial.printf("ERRO matriz: %s. MCP mantido em RESET; enviar r para tentar novamente.\n",
-                hardware.error());
+  const auto& failure = hardware.lastFailure();
+  Serial.printf("ERRO matriz: %s, coluna=%c wire=%d rx=%d. MCP mantido em RESET; enviar r para tentar novamente.\n",
+                failure.operation, failure.file, failure.wire, failure.received);
 }
 
 void reportInitialisation() {

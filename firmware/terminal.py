@@ -159,8 +159,10 @@ def show_position(lines, notice=""):
             f"Último lance   {io['last']}", ""]
     if state == "AwaitingCapture":
         targets = sections.get("CAPTURE", "").upper().split()
-        rail += [colored("CONFIRA A CAPTURA", YELLOW), "Erga e recoloque a peça no destino.",
-                 " ".join(targets)]
+        if "CAPTURE_READY" in sections:
+            rail.append("Confirmando a captura.")
+        else:
+            rail += [colored("CONFIRA A CAPTURA", YELLOW), "Erga e recoloque a peça no destino.", " ".join(targets)]
     elif state == "Finished":
         reason, result = sections["ENDING"].split()
         endings = {"Manual": "Encerramento manual", "Checkmate": "Xeque-mate", "Stalemate": "Afogamento",
@@ -181,7 +183,9 @@ def show_position(lines, notice=""):
                  "Use o desenho como referência.", "Confira as peças e as cores."]
     elif state == "AwaitingPromotion":
         rail += [colored("PROMOÇÃO", YELLOW)]
-        if flags["promotion"] == "None":
+        if "CPU" in sections and flags["promotion"] != "None":
+            rail.append(f"Peça da máquina: {flags['promotion']}.")
+        elif flags["promotion"] == "None":
             target = sections.get("TARGET", sections.get("CPU", ""))
             rail.append(f"Pressione {target[-1]}." if "=" in target else "Pressione Q, R, B ou N.")
         else:
@@ -379,6 +383,16 @@ def live_command(refresh, shortcut, prompt="xadrez> "):
     with console_keys() as read:
         while True:
             key = read()
+            if key and key not in ("\x03", "\x04", "\x1a"):
+                action = shortcut(key, typed)
+                if action is None:
+                    if typed:
+                        print("\b \b" * len(typed), end="", flush=True)
+                        typed = ""
+                    key = ""
+                elif action:
+                    print(key)
+                    return key
             if key in ("\r", "\n"):
                 print()
                 return typed
@@ -390,9 +404,6 @@ def live_command(refresh, shortcut, prompt="xadrez> "):
                 typed = typed[:-1]
                 print("\b \b", end="", flush=True)
             elif key and key.isprintable():
-                if not typed and shortcut(key):
-                    print(key)
-                    return key
                 typed += key
                 print(key, end="", flush=True)
             if time.monotonic() >= next_refresh:
@@ -406,7 +417,7 @@ def choose_lesson(interactive):
     for index, (key, (title, _)) in enumerate(LESSONS.items(), 1):
         print(f"  [{index}] {title:<12}  tutorial {key}")
     if interactive:
-        choice = live_command(lambda: False, lambda k: k in "123", "Número ou nome · Enter volta > ").strip().lower()
+        choice = live_command(lambda: False, lambda k, typed: not typed and k in "123", "Número ou nome · Enter volta > ").strip().lower()
         aliases = dict(zip(("1", "2", "3"), LESSONS))
         if choice == "promoção":
             choice = "promocao"
@@ -448,7 +459,7 @@ def interact(writer, reader, args):
         if panel:
             # Ignore blinking indicators and intermediate lifts while a move is in flight.
             key = tuple(line.split(" frames=")[0] for line in lines
-                        if line.startswith(("STATE ", "FEN ", "CPU ", "MODE ", "WHITE_NAME ", "BLACK_NAME ", "OLED", "LESSON ", "RESTORE ", "TARGET ", "CUE ", "CAPTURE ", "CORRECT ")))
+                        if line.startswith(("STATE ", "FEN ", "CPU ", "MODE ", "WHITE_NAME ", "BLACK_NAME ", "OLED", "LESSON ", "RESTORE ", "TARGET ", "CUE ", "CAPTURE", "CORRECT ")))
             key += (next((field for line in lines if line.startswith("IO ") for field in line.split() if field.startswith("pending=")), ""),)
             if any(line.startswith("STATE AwaitingPosition") for line in lines):
                 key += tuple(line for line in lines if line.startswith("OCC "))
@@ -461,6 +472,8 @@ def interact(writer, reader, args):
                 notice = "PGN pendente. Use pasta CAMINHO e save."
             show_position(lines, receipt or notice)
             print()
+            if any(line.startswith("STATE AwaitingPromotion ") for line in lines):
+                return lines
             playing = any(line.startswith("STATE Tracking ") for line in lines)
             action = "[Enter] Confirmar   " if playing and "pending=1" not in key else ""
             print(colored(action, CYAN) + "[1] Posição   [2] Tutorial   [3] PGN   [4] Máquina   [5] Local   [6] Nomes   [?] Ajuda")
@@ -501,12 +514,15 @@ def interact(writer, reader, args):
             send("wait 400")
         return execute("status", changes_only=True, save_offered=not pending)
 
-    def shortcut(key):
-        if key in "123456?":
-            return True
-        if key in "QRBNqrbn":
-            return any(line.startswith("STATE AwaitingPromotion ") for line in send("status"))
-        return False
+    def shortcut(key, typed):
+        # A key can arrive between panel refreshes, including immediately
+        # after the first qualified landing.
+        state = send("status")
+        if any(line.startswith("STATE AwaitingPromotion ") for line in state):
+            if not any(line.startswith("CPU ") for line in state) and key in "QRBNqrbn":
+                return True
+            return None
+        return not typed and key in "123456?"
 
     while True:
         try:
@@ -548,7 +564,7 @@ def interact(writer, reader, args):
             reply = execute(command)
             verb = command.split()[0]
             if interactive and verb in ("confirm", "sync", "lift", "place", "observe", "interrupt", "wait",
-                                        "new", "mode", "tutorial", "promote", "finish", "resign", "save", "oled"):
+                                        "new", "mode", "tutorial", "finish", "resign", "save", "oled"):
                 # A failed save leaves the path/error visible until the operator retries.
                 if reply and not pending and not reply[0].startswith("ERROR"):
                     note = "" if reply[0] in ("CONFIRM VerifyCapture", "CONFIRM NoLegalMatch", "CONFIRM UnexpectedMove") else HINTS.get(reply[0], "")

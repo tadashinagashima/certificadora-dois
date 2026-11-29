@@ -21,9 +21,13 @@ struct InterpretationResult {
   // PromotionRequired carries the identified path.
   Move move{};
   Occupancy captureTargets = 0;
+  bool promotionCapture = false;
 };
 
 Occupancy moveOccupancy(const ChessAdapter& position, Occupancy initial, const Move& move);
+
+// The observed footprint may be a completed move or a legal intermediate gesture.
+bool compatibleGesture(const Move& move, Occupancy initial, Occupancy observed, Occupancy final);
 
 InterpretationResult interpretMove(const AttemptSnapshot& attempt,
                                    const ChessAdapter& position,

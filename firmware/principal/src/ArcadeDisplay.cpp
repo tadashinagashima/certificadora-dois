@@ -307,6 +307,12 @@ void render(Frame& left, Frame& right, const BoardApp& app, std::uint32_t now) {
     const auto raised = targets & ~observed;
     const auto source = firstIndex(expected & ~observed & ~targets);
     const auto piece = source < 64 ? game.position().pieceAt(source) : Piece::Empty;
+    if (app.issue() == ConfirmationStatus::Ready) {
+      sprite(left, 50, 18, silhouette(piece));
+      left.center("CONFIRMANDO", 54);
+      boardMap(right, observed, 0, now);
+      return;
+    }
     gesture(left, piece, raised != 0, now);
     left.center(raised ? "RECOLOQUE" : "ERGA NO DESTINO", 54);
     const auto options = raised ? raised : targets;
@@ -335,6 +341,13 @@ void render(Frame& left, Frame& right, const BoardApp& app, std::uint32_t now) {
     stage.piece(x, 19, x < 60 ? pawn : shapes[index]);
     if (t >= 680) stage.burst(68, 29, t-680);
     left.center("PROMOCAO", 54);
+    if (app.computerMode() && guided != Promotion::None) {
+      const char* names[] = {"DAMA", "TORRE", "BISPO", "CAVALO"};
+      right.center("PECA DA MAQUINA", 2);
+      sprite(right, 52, 18, shapes[index]);
+      right.center(names[index], 50);
+      return;
+    }
     for (unsigned i=0; i<4; ++i) {
       sprite(right, 4+32*i, 19, shapes[i]);
       const char label[] = {"QRBN"[i], 0};
@@ -343,7 +356,7 @@ void render(Frame& left, Frame& right, const BoardApp& app, std::uint32_t now) {
         for (int dx=3;dx<26;++dx) right.dot(32*i+dx,59);
     }
     char prompt[] = "PRESSIONE Q";
-    prompt[9] = "QRBN"[index];
+    prompt[sizeof(prompt)-2] = "QRBN"[index];
     right.center(choice != Promotion::None ? "AGUARDE O POUSO" : guided != Promotion::None ? prompt : "ESCOLHA A PECA", 2);
     return;
   }

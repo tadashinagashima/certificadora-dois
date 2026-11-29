@@ -18,7 +18,8 @@ bool BoardApp::start(const ChessAdapter& initial, const Tutorial* lesson) {
   game_ = std::move(next);
   record_ = std::move(nextRecord);
   fault_ = RecordStatus::Ok;
-  pending_ = changed_ = haveRaw_ = haveStable_ = saved_ = false;
+  intent_ = 0;
+  changed_ = haveRaw_ = haveStable_ = saved_ = false;
   lesson_ = lesson;
   if (lesson_) computerMode_ = false;
   issue_ = ConfirmationStatus::NoMove;
@@ -31,8 +32,9 @@ bool BoardApp::start(const ChessAdapter& initial, const Tutorial* lesson) {
 
 void BoardApp::setComputerMode(bool enabled) {
   if (computerMode_ != enabled) {
-    pending_ = false;
+    intent_ = 0;
     changed_ = true;
+    if (haveStable_) game_.resumeObservation(filtered_, lastSample_);
   }
   computerMode_ = enabled;
   updateSuggestion();
@@ -66,12 +68,13 @@ std::string BoardApp::suggestedCoordinates() const {
 void BoardApp::restartSampling() {
   haveRaw_ = haveStable_ = false;
   changed_ = requalifying_ = true;
+  intent_ = 0;
 }
 
 void BoardApp::inputLost() {
   if (game_.state() != GameState::AwaitingPosition && game_.state() != GameState::Finished)
     issue_ = ConfirmationStatus::UnreliableInput;
-  pending_ = false;
+  intent_ = 0;
   game_.markInputInterrupted();
   haveRaw_ = haveStable_ = requalifying_ = false;
 }
@@ -92,62 +95,45 @@ void BoardApp::sample(Occupancy raw, std::uint32_t now) {
   filtered_ ^= (filtered_ ^ raw) & ~(raw_ ^ raw);
   const Occupancy brief = officialMask & previous & filtered_ & ~raw_ & raw;
   raw_ = raw;
-  if (filtered_ != previous) {
-    positionSince_ = now;
-    changed_ = true;
-    if (game_.state() != GameState::AwaitingPosition) issue_ = ConfirmationStatus::NoMove;
-  }
+  const bool transition = filtered_ != previous;
+  if (transition) positionSince_ = now;
   if (!haveStable_ && raw != filtered_) return;
   haveStable_ = true;
   const bool official = filtered_ == officialMask;
-  // A partially debounced frame cannot release the restoration gate.
-  if (game_.state() == GameState::AwaitingPosition && official && !settled(now)) return;
+  const bool stable = settled(now);
+  if (game_.state() == GameState::AwaitingPosition && official && !stable) return;
+
   const auto oldState = game_.state();
-  const auto captureOrigin = officialMask & ~previous & ~game_.captureTargets();
-  if (requalifying_) {
-    // Keep Enter across a recovered scan, but do not carry an inferred
-    // capture or a promotion choice across a gap in the evidence.
-    if (pending_) {
-      const auto restored = officialMask & ~game_.attempt().currentOccupancy & filtered_;
-      const bool white = game_.position().sideToMove() == Color::White;
-      for (Square sq = 0; restored && sq < 64; ++sq) {
-        if ((restored & (Occupancy{1} << sq)) &&
-            (game_.position().pieceAt(sq) <= Piece::WhiteKing) == white) {
-          pending_ = false;
-          break;
-        }
-      }
-    }
+  const bool recovered = requalifying_;
+  if (recovered) {
     game_.resumeObservation(filtered_, now);
     requalifying_ = false;
   } else game_.observe(filtered_, now, brief);
-  if ((oldState == GameState::AwaitingPromotion && game_.state() == GameState::Tracking) ||
-      (oldState == GameState::AwaitingCapture && (captureOrigin & filtered_)))
-    pending_ = false;
-  if (official && previous != filtered_ && game_.state() == GameState::Tracking) {
-    game_.clearAttempt();
-    pending_ = false;
-  }
-  if (!settled(now) || game_.state() == GameState::Finished || game_.state() == GameState::AwaitingPosition) return;
+  if (game_.state() == GameState::Finished || game_.state() == GameState::AwaitingPosition) return;
   if (official) {
-    game_.clearAttempt();
-    pending_ = changed_ = false;
+    if (transition || recovered) game_.clearAttempt();
+    if (raw == filtered_ || transition) intent_ = 0;
     issue_ = ConfirmationStatus::NoMove;
-  } else if (changed_) {
     changed_ = false;
-    if (pending_) evaluate(now);
-    else if (game_.state() == GameState::Tracking) {
-      // A pawn must have left the penultimate rank. All other moves wait for Enter.
-      const bool white = game_.position().sideToMove() == Color::White;
-      const Square rank = white ? 48 : 8;
-      for (Square sq = rank; sq < rank + 8; ++sq) {
-        if ((officialMask & ~filtered_ & (Occupancy{1} << sq)) &&
-            game_.position().pieceAt(sq) == (white ? Piece::WhitePawn : Piece::BlackPawn)) {
-          evaluate(now, true);
-          break;
-        }
+    return;
+  }
+  // A returned friendly piece ends its gesture, even when another source
+  // opens in the same qualified scan. A capture victim can return on landing.
+  if (confirming() && transition) {
+    const auto restored = officialMask & filtered_ & (~previous | intent_);
+    const bool white = game_.position().sideToMove() == Color::White;
+    for (Square sq = 0; restored && sq < 64; ++sq) {
+      if ((restored & (Occupancy{1} << sq)) &&
+          (game_.position().pieceAt(sq) <= Piece::WhiteKing) == white) {
+        intent_ = 0;
+        break;
       }
     }
+    if (oldState == GameState::AwaitingPromotion && game_.state() != oldState) intent_ = 0;
+  }
+  if (transition || brief || recovered || (changed_ && stable)) {
+    changed_ = !stable;
+    evaluate(now);
   }
 }
 
@@ -159,23 +145,43 @@ bool BoardApp::settled(std::uint32_t now) const {
 ConfirmationStatus BoardApp::confirm(std::uint32_t now) {
   if (fault_ != RecordStatus::Ok) return ConfirmationStatus::ApplyFailed;
   if (game_.state() == GameState::Finished) return ConfirmationStatus::GameFinished;
+  if (requalifying_) return ConfirmationStatus::UnreliableInput;
+  const auto official = game_.position().occupancy();
+  if (haveRaw_ && game_.state() != GameState::AwaitingPosition && !intent_)
+    intent_ = official ^ (filtered_ != official ? filtered_ : raw_);
   if (!settled(now)) {
-    pending_ = changed_ = haveRaw_ && game_.state() != GameState::AwaitingPosition;
-    const auto status = haveRaw_ ? ConfirmationStatus::Settling : ConfirmationStatus::UnreliableInput;
-    if (game_.state() == GameState::Tracking) issue_ = status;
-    return status;
+    changed_ = true;
+    return haveRaw_ ? ConfirmationStatus::Settling : ConfirmationStatus::UnreliableInput;
   }
   return evaluate(now);
 }
 
-ConfirmationStatus BoardApp::evaluate(std::uint32_t now, bool promotionOnly) {
-  // Publish only after both position and PGN accept; preserve repetition history.
+ConfirmationStatus BoardApp::evaluate(std::uint32_t now) {
+  using C = ConfirmationStatus;
+  if (fault_ != RecordStatus::Ok) return C::ApplyFailed;
   GameController next = game_;
   const auto* expected = suggestion_.from == kInvalidSquare ? nullptr : &suggestion_;
-  const auto confirmation = next.confirm(expected, promotionOnly);
+  const bool machinePromotion = computerMode_ && expected && expected->promotion != Promotion::None;
+  const bool stable = settled(now);
+  const bool submit = stable && (confirming() || machinePromotion);
+  auto confirmation = next.review(expected, submit, machinePromotion);
+  const auto official = game_.position().occupancy();
+  if (confirming()) {
+    // A victim can be replaced as the mover lifts in the very same frame.
+    // Once their footprints are disjoint, only an identified move links them.
+    const bool continuous = confirmation.status == C::Ready ?
+        compatibleGesture(confirmation.move, official, official ^ intent_, filtered_) :
+        ((filtered_ ^ official) & intent_) != 0;
+    if (!continuous) intent_ = 0;
+  }
+  if (stable && (confirming() || machinePromotion) && confirmation.status == C::Ready)
+    confirmation = next.accept(confirmation.move);
   const auto result = confirmation.status;
-  if (promotionOnly && result == ConfirmationStatus::NoMove) return result;
-  pending_ = result == ConfirmationStatus::VerifyCapture || result == ConfirmationStatus::Incomplete;
+  if (result == C::UnreliableInput || (submit && result != C::Incomplete && result != C::VerifyCapture))
+    intent_ = 0;
+  if (game_.state() != GameState::AwaitingCapture && next.state() == GameState::AwaitingCapture &&
+      result == C::VerifyCapture && !intent_)
+    intent_ = filtered_ ^ official;
   if (result == ConfirmationStatus::Accepted) {
     if (lesson_ && record_.plyCount() + 1 == lesson_->count && next.state() != GameState::Finished)
       next.finish();
@@ -196,19 +202,24 @@ ConfirmationStatus BoardApp::evaluate(std::uint32_t now, bool promotionOnly) {
   game_ = std::move(next);
   if (result == ConfirmationStatus::Accepted) updateSuggestion();
   if (game_.state() != GameState::AwaitingPosition || issue_ == ConfirmationStatus::NoMove)
-    issue_ = result;
+    issue_ = !stable && game_.state() == GameState::Tracking ?
+        (confirming() ? C::Settling : C::NoMove) : result;
   return result;
 }
 
-bool BoardApp::promote(Promotion piece) {
-  if (fault_ != RecordStatus::Ok) return false;
+bool BoardApp::promote(Promotion piece, std::uint32_t now) {
+  if (!haveStable_ || now - lastSample_ > board::MAX_SAMPLE_GAP_MS || fault_ != RecordStatus::Ok) return false;
   if (game_.state() == GameState::AwaitingPromotion && suggestion_.promotion != Promotion::None &&
       suggestion_.promotion != piece) {
     issue_ = ConfirmationStatus::UnexpectedPromotion;
     return false;
   }
+  if (computerMode_ && suggestion_.promotion != Promotion::None) return false;
   if (!game_.selectPromotion(piece)) return false;
-  changed_ = pending_ = true;
+  // The replacement can be in the player's hand when the key arrives.
+  intent_ = filtered_ ^ game_.position().occupancy();
+  changed_ = true;
+  if (settled(now)) evaluate(now);
   return true;
 }
 
@@ -220,7 +231,7 @@ bool BoardApp::finish(bool resignation, Color player) {
   if (result != RecordStatus::Ok) { fault_ = result; return false; }
   game_ = std::move(next);
   fault_ = RecordStatus::Ok;
-  pending_ = false;
+  intent_ = 0;
   suggestion_ = {};
   issue_ = ConfirmationStatus::NoMove;
   return true;
@@ -230,13 +241,14 @@ Indicators BoardApp::indicators(std::uint32_t now) const {
   Indicators out;
   const auto state = game_.state();
   if (fault_ != RecordStatus::Ok || state == GameState::AwaitingPosition ||
-      issue_ == ConfirmationStatus::NoLegalMatch || issue_ == ConfirmationStatus::UnexpectedMove)
+      issue_ == ConfirmationStatus::UnreliableInput || issue_ == ConfirmationStatus::NoLegalMatch ||
+      issue_ == ConfirmationStatus::UnexpectedMove)
     out.red = true;
   else if (state == GameState::Finished) {
     out.green = !savePending();
     out.yellow = savePending();
   } else if (state == GameState::AwaitingPromotion || state == GameState::AwaitingCapture ||
-             incomplete() || !settled(now)) out.yellow = true;
+             incomplete() || issue_ == ConfirmationStatus::VerifyCapture || !settled(now)) out.yellow = true;
   else out.green = true;
   return out;
 }

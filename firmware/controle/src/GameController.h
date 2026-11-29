@@ -14,13 +14,13 @@ struct GameEnd {
 };
 
 enum class ConfirmationStatus {
-  Accepted, NoMove, NoLegalMatch, Ambiguous, PromotionRequired,
+  Ready, Accepted, NoMove, NoLegalMatch, Ambiguous, PromotionRequired,
   UnreliableInput, PositionMismatch, ApplyFailed, GameFinished, UnexpectedMove, Settling, Incomplete, VerifyCapture, UnexpectedPromotion
 };
 
 struct ConfirmationResult {
   ConfirmationStatus status = ConfirmationStatus::UnreliableInput;
-  // Only Accepted carries the move applied to the official position.
+  // Ready carries a legal candidate. Accepted carries the move applied.
   Move move{};
 };
 
@@ -35,7 +35,9 @@ class GameController {
   void resumeObservation(Occupancy occupancy, std::uint32_t now);
   Occupancy captureTargets() const { return captureTargets_; }
   void clearAttempt();
-  ConfirmationResult confirm(const Move* expected = nullptr, bool promotionOnly = false);
+  ConfirmationResult review(const Move* expected, bool requested, bool machinePromotion = false);
+  ConfirmationResult accept(const Move& candidate);
+  ConfirmationResult confirm(const Move* expected = nullptr);
   bool selectPromotion(Promotion selection);
   bool resign(Color player);
   bool finish();

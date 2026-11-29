@@ -23,9 +23,11 @@ bool readHistory(const AttemptSnapshot& attempt, std::size_t evidenceFrom, Occup
   return occupied == attempt.currentOccupancy;
 }
 
+}  // namespace
+
 // Each newly covered square needs its own mover already lifted. A capture
 // victim (including en passant) or either castling piece can be lifted first.
-bool partial(const Move& move, Occupancy initial,
+bool compatibleGesture(const Move& move, Occupancy initial,
              Occupancy current, Occupancy final) {
   const Occupancy source = Occupancy{1} << move.from, dest = Occupancy{1} << move.to;
   const Occupancy removed = initial & ~current, added = current & ~initial;
@@ -37,10 +39,8 @@ bool partial(const Move& move, Occupancy initial,
     const Occupancy rook = initial & ~final & ~source;
     if (!(removed & rook)) return false;
   }
-  return current != final;
+  return true;
 }
-
-}  // namespace
 
 // THC has already checked legality. Only the physical footprint is needed here.
 Occupancy moveOccupancy(const ChessAdapter& position, Occupancy initial, const Move& move) {
@@ -84,7 +84,7 @@ InterpretationResult interpretMove(const AttemptSnapshot& attempt,
     const Occupancy dest = Occupancy{1} << move.to;
     const Occupancy final = moveOccupancy(position, attempt.initialOccupancy, move);
     if (final != attempt.currentOccupancy) {
-      if (partial(move, attempt.initialOccupancy, attempt.currentOccupancy, final)) {
+      if (compatibleGesture(move, attempt.initialOccupancy, attempt.currentOccupancy, final)) {
         incomplete = true;
         if (expected && move.from == expected->from && move.to == expected->to)
           guidedPartial = true;
@@ -106,7 +106,7 @@ InterpretationResult interpretMove(const AttemptSnapshot& attempt,
     const Occupancy witnessed = targets & landed;
     const Occupancy plausible = targets & (landed | briefLandings);
     if (!witnessed || (plausible & (plausible - 1)))
-      return {InterpretationStatus::Ambiguous, {}, targets};
+      return {InterpretationStatus::Ambiguous, {}, targets, legal.moves[0].promotion != Promotion::None};
     targets = witnessed;
   }
 

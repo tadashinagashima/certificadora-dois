@@ -37,7 +37,7 @@ O terminal abre na posição e na modalidade atuais. Os atalhos numéricos respo
 
 Monte a posição desenhada com A1 embaixo à esquerda. R, D, T, B, C e P representam rei, dama, torre, bispo, cavalo e peão. Maiúsculas são brancas. A placa reconhece a ocupação inicial e indica prontidão em verde quando os LEDs estão instalados. A cor e a identidade das peças devem ser conferidas por quem as monta.
 
-**Mova as peças e confirme com Enter.** No roque, termine o movimento do rei e da torre. No en passant, retire também o peão ultrapassado. A chegada de um peão à última fileira abre a escolha de promoção. Substitua-o e pressione **Q** (dama), **R** (torre), **B** (bispo) ou **N** (cavalo). A tecla pode ser minúscula. Se escolher enquanto a casa estiver vazia, o sistema guarda a escolha até o pouso estável.
+**Mova as peças e confirme com Enter.** No roque, termine o movimento do rei e da torre. No en passant, retire também o peão ultrapassado. Duas leituras consecutivas do pouso na última fileira já abrem a escolha de promoção, no início dos 500 ms. Substitua-o e pressione **Q** (dama), **R** (torre), **B** (bispo) ou **N** (cavalo). A tecla pode ser minúscula. Durante a escolha, o terminal interativo ignora Enter e atalhos de menu. Se a ocupação já estiver estável, a tecla conclui o lance imediatamente. Se escolher enquanto a casa estiver vazia, o sistema guarda a escolha até o pouso estável.
 
 | Mensagem | Ação na mesa |
 | --- | --- |
@@ -62,7 +62,7 @@ Monte a posição desenhada com A1 embaixo à esquerda. R, D, T, B, C e P repres
 | `metrics` | Na placa, consulta memória, varreduras completas e falhas, mudanças brutas, maior intervalo entre duas leituras completas, pares de buffers enviados e estado do PWM. |
 | `?` / `sair` | Mostra a ajuda ou fecha a conexão. |
 
-A máquina escolhe um lance com `ChessEvaluation::GenLegalMoveListSorted` da THC. Execute a origem entre colchetes e o destino entre parênteses, incluindo a retirada da peça adversária se houver captura. Se a sugestão incluir promoção, use a peça anunciada. A sugestão orienta o reconhecimento dos gestos parciais. Uma captura requer evidência no destino. Na promoção, a letra indicada confirma a escolha.
+A máquina escolhe um lance com `ChessEvaluation::GenLegalMoveListSorted` da THC. Execute a origem entre colchetes e o destino entre parênteses, incluindo a retirada da peça adversária se houver captura. Se a sugestão incluir promoção, use a peça anunciada. A sugestão orienta o reconhecimento dos gestos parciais. Uma captura requer evidência no destino. Ao promover pelas pretas no modo máquina, coloque no destino a peça indicada pela THC. O firmware conclui o lance após o pouso estável.
 
 ### Roteiro de apresentação
 
@@ -77,6 +77,45 @@ As duas primeiras cenas usam a mesma partida. Cada tutorial começa com sua pró
 | `tutorial en-passant`. Brancas com rei E1 e peão E5, pretas com rei A8 e peão D7 | Avance D7–D5 e confirme. Agora mova E5–D6, pressione Enter com o peão preto ainda em D5 e depois retire-o. | A captura termina em uma casa antes vazia. A retirada conclui `exd6` automaticamente. Use `repetir` para remontar. |
 
 É possível trocar ou repetir uma lição em andamento. Ao completar o último passo, os OLEDs mostram o fim da lição. O histórico fica disponível para consulta em RAM até a troca de sessão. Para abrir uma lição depois de jogar uma partida comum com lances registrados, encerre e salve a partida.
+
+### Validação física da confirmação
+
+As montagens abaixo exercitam a interface pelo terminal de jogo. Faça a preparação do ESP32 pelos comandos no início deste guia. Confirme o dispositivo com `serial.tools.list_ports -v` e feche outros monitores. O upload reinicia a placa. Termine e salve qualquer partida que deseja conservar antes da gravação.
+
+**Preparação e coleta.** No PowerShell, na raiz do projeto, use o Python do ambiente PlatformIO. Cada execução recebe uma pasta própria.
+
+```powershell
+$python = '.\firmware\principal\build\venv\Scripts\python.exe'
+$env:PLATFORMIO_CORE_DIR = Join-Path $PWD 'firmware/principal/build/platformio-core'
+$env:PYTHONUTF8 = '1'
+& $python -m serial.tools.list_ports -v
+& $python -m platformio run --project-dir firmware/principal -e esp32 -t upload --upload-port COM9
+$pasta = Join-Path $PWD ('build/ensaio-' + (Get-Date -Format 'yyyyMMdd-HHmmss'))
+New-Item -ItemType Directory -Path $pasta | Out-Null
+& $python firmware/terminal.py --port COM9 --destino $pasta
+```
+
+Use `oled 400`, `tecnico` e `metrics` antes dos gestos. Anote o número da etapa e o último SAN. Filme as peças, as telas e a tecla se quiser medir a ordem dos acontecimentos. Uma consulta do terminal pode perder um estado que dure menos que o intervalo entre consultas. Para preservar um retrato, saia com `sair`, mantenha o USB alimentado e rode o bloco abaixo. Altere o nome a cada coleta. Reabra o terminal com a mesma pasta para continuar.
+
+```powershell
+@('tecnico','metrics','pgn','sair') | & $python firmware/terminal.py --port COM9 --destino $pasta |
+  Out-File (Join-Path $pasta 'apos-montagem-1.txt') -Encoding utf8
+```
+
+**Montagem 1 · Partida local, casas iniciais.** Brancas na fileira 1, de A1 a H1, com torre, cavalo, bispo, dama, rei, bispo, cavalo e torre. Os oito peões ficam na fileira 2. Pretas na mesma ordem na fileira 8, peões na 7. Reserve uma segunda dama preta para a promoção. Se houver apenas uma, identifique uma peça magnética de reserva como dama para este ensaio. Comece com `new`, tecla 5 e LED verde. Siga a sequência na mesma partida.
+
+1. Leve E2 a E5 e pressione Enter. Desloque a mesma peça de E5 para D5. Depois de estabilizar, o vermelho e a orientação de correção devem continuar. Mova D5–E4 e aguarde o verde. `tecnico` deve indicar `plies=0`. Volte E4–E2 e aguarde o verde.
+2. Erga E2, pressione Enter e mantenha o peão na mão. Ao recolocar E2, erga D2 e complete D2–D4. Aguarde. Verifique `pending=0`, `plies=0` e vez das brancas. Só então pressione Enter. O primeiro SAN deve ser `d4`. O simulador cobre precisamente a simultaneidade no mesmo quadro. Na mesa a varredura pode separar os dois gestos.
+3. Jogue A7–A5, H2–H4, A5–A4, H4–H5, A4–A3 e H5–H6, com um Enter por lance. Na vez das pretas, erga A3 e pressione Enter enquanto B2 continua ocupado. Os OLEDs devem orientar o gesto em B2. Retire o peão branco de B2 e pouse o preto nessa casa. A tela deve passar para **CONFIRMANDO** assim que qualificar o pouso. Aguarde `last=axb2` e `plies=8`, sem outro Enter.
+4. Jogue E2–E3 e confirme. Pressione 4 antes da resposta das pretas. Na posição ensaiada, a THC indica **B2–A1, dama**. Retire a torre branca de A1, levante o peão preto de B2 e pouse a dama preta em A1. A tela indica a peça da máquina. A posição deve avançar para `plies=10` e o PGN deve conter `bxa1=Q`, sem tecla de escolha ou Enter. Use `finish`, aguarde o caminho do arquivo e guarde o PGN.
+
+**Montagem 2 · Tutorial de promoção.** Use `tutorial promocao`. Deixe apenas rei branco E1, peão branco A7 e rei preto H8. Mantenha uma torre branca à mão. Para cada repetição, use `repetir` após o fim da lição e recoloque o peão em A7, liberando A8.
+
+1. Retire o peão de A7 e pouse a torre de reposição em A8. Ao surgir **PRESSIONE R**, pressione `r` logo no início do pouso. A torre deve ser registrada após a estabilidade. Use `tecnico` para conferir `plies=1` e `last=a8=R+`. Feche e reabra o terminal com a mesma pasta. A posição promovida e a SAN devem reaparecer.
+2. Repita com o peão em A8 e aguarde pelo menos um segundo. Pressione `1`, `?`, Enter e `x`. A escolha deve continuar aberta, sem menus ou lance registrado. Substitua o peão pela torre, aguarde a estabilidade e pressione `R`. O terminal deve registrar imediatamente a promoção. A lição termina em RAM.
+3. Repita A7–A8, aguarde o pedido de escolha, retire o peão de A8 e pressione `r` com A8 vazia. Mantenha a casa vazia por um segundo. A escolha deve permanecer pendente. Coloque o peão de volta em **A7** para cancelar. Leve-o novamente a A8 e espere um segundo. O sistema deve pedir uma nova escolha. Retire o peão, pressione `r` com A8 vazia e pouse a torre em A8. Apenas esse último gesto deve registrar `a8=R+`.
+
+Para análise posterior, disponibilize os retratos de `tecnico`, `metrics`, o PGN convencional e, se houver divergência, o vídeo com o número da etapa. Para uma **aquisição ao vivo em outra sessão**, basta deixar a placa alimentada, a COM9 livre, as 32 peças da montagem 1 na posição inicial e as peças de reposição à mão. Deixe os gestos para depois do início da gravação. Lacunas de amostragem e trocas exatamente na mesma varredura também podem ser injetadas no simulador.
 
 ### Cenas dos OLEDs
 
@@ -95,9 +134,9 @@ No simulador, demonstre o esclarecimento com `new ambiguous`, `sync`, `lift a1` 
 ## Da leitura à confirmação
 
 - **Aquisição.** Wire lê o MCP23017 a 100 kHz, com 300 µs de acomodação por coluna. A varredura é agendada a cada 25 ms. Dois quadros completos consecutivos com o mesmo nível em uma casa qualificam a transição dessa casa. Um contato oscilante não atrasa a atualização dos vizinhos.
-- **Gesto.** A estabilidade de 500 ms é contada desde a última mudança filtrada. Como toda saída da origem altera esse quadro, um único relógio cobre o gesto. Enter verifica a próxima leitura e aproveita a estabilidade já acumulada. Uma divergência entre leitura bruta e filtrada mantém a confirmação pendente. A aplicação reavalia a intenção após o pouso estável, a conclusão do gesto ou o esclarecimento local da captura.
-- **Captura.** A vítima pode sair primeiro. O pouso precisa ocorrer com a origem livre em um único destino legal. Uma vacância de uma só varredura fica como indício: se ela competir com um pouso qualificado em outra casa legal, os OLEDs pedem para erguer e recolocar a peça no destino. Um indício isolado nunca escolhe a casa. Ao sair de uma casa intermediária, o interpretador descarta os pousos e os indícios breves do trajeto anterior. Depois de uma rejeição, somente os pousos seguintes ao Enter podem decidir uma captura. A orientação permanece nos OLEDs durante o esclarecimento.
-- **Recuperação.** O próximo Enter reavalia toda a mesa a partir da posição oficial. Isso permite corrigir deslocamento, sobreposição e destino sem refazer o lance inteiro. Se mudar de captura para um lance comum, devolva também a vítima à sua casa. Reeds indicam ocupação e cabe ao jogador conferir a identidade das peças. Após mais de 100 ms sem amostra, o filtro reinicia a contagem e descarta evidência que atravessou a lacuna. Se as 64 transições do histórico forem esgotadas, o controle reavalia o ponto de chegada. Uma falha do MCP descarta o quadro inteiro e suspende a confirmação. A próxima varredura tenta reinicializar o expansor uma vez. Se a leitura completa voltar em até 100 ms desde o último quadro válido, o controle reavalia a chegada, com evidência de captura zerada. Se a tentativa falhar ou o intervalo exceder 100 ms, a mesa precisa reencontrar a ocupação oficial estável. Durante a indisponibilidade, a placa tenta o MCP a cada segundo.
+- **Gesto.** A estabilidade de 500 ms é contada desde a última mudança filtrada. Como toda saída da origem altera esse quadro, um único relógio cobre o gesto. Enter verifica a próxima leitura e aproveita a estabilidade já acumulada. Uma divergência entre leitura bruta e filtrada mantém a confirmação pendente. A aplicação vincula o Enter à ocupação da tentativa. Devolver a peça à origem cancela a intenção, inclusive ao levantar outra peça no mesmo quadro. Com a mesa estável, uma correção ainda ilegal mantém o vermelho. Uma configuração legal permite confirmar com verde. Só o lance registrado muda a vez.
+- **Captura.** A vítima pode sair primeiro. O pouso precisa ocorrer com a origem livre em um único destino legal. Uma vacância de uma só varredura fica como indício: se ela competir com um pouso qualificado em outra casa legal, os OLEDs pedem para erguer e recolocar a peça no destino. Um indício isolado nunca escolhe a casa. Ao sair de uma casa intermediária, o interpretador descarta os pousos e os indícios breves do trajeto anterior. Depois de uma rejeição, somente os pousos seguintes ao Enter podem decidir uma captura. Ao qualificar o pouso solicitado, o OLED passa a CONFIRMANDO. O registro ainda aguarda a estabilidade do mesmo gesto.
+- **Recuperação.** O próximo Enter reavalia toda a mesa a partir da posição oficial. Isso permite corrigir deslocamento, sobreposição e destino sem refazer o lance inteiro. Se mudar de captura para um lance comum, devolva também a vítima à sua casa. Reeds indicam ocupação e cabe ao jogador conferir a identidade das peças. Após mais de 100 ms sem amostra, o filtro reinicia a contagem e descarta evidência que atravessou a lacuna. Se as 64 transições do histórico forem esgotadas, o controle reavalia o ponto de chegada. Uma falha do MCP descarta o quadro inteiro e suspende a confirmação. A interrupção cancela o Enter pendente e a escolha da promoção. A próxima varredura tenta reinicializar o expansor uma vez. Se a leitura completa voltar em até 100 ms desde o último quadro válido, o controle reavalia a chegada, com evidência de captura zerada. Se a tentativa falhar ou o intervalo exceder 100 ms, a mesa precisa reencontrar a ocupação oficial estável. Durante a indisponibilidade, a placa tenta o MCP a cada segundo.
 - **Som e LEDs.** Verde acompanha a prontidão, amarelo a espera e vermelho a correção. O início da animação tem dois tons ascendentes. O impacto da captura, o cruzamento da torre no roque, a passagem pelo peão no en passant e a transformação na promoção têm motivos próprios. Uma promoção com captura e xeque encadeia transformação, impacto e ameaça. A conferência repete uma nota e o erro desce de frequência. O LEDC sustenta a nota enquanto o laço varre a matriz e envia blocos aos OLEDs. Pausas e fim da sequência têm duty zero.
 - **OLEDs.** Dois buffers do mesmo instante permanecem fixos até o fim do envio. O driver intercala blocos de até 32 bytes a 100 kHz ou 64 bytes a 400 kHz, envia diferenças e atualiza o cache após ACK. Cada transação tem timeout de 12 ms. Um painel que volta a responder é reinicializado e recebe as oito páginas antes de acender. A sondagem ocorre a cada três segundos. `tecnico` mostra frequência, endereço e estado. O renderizador agenda até 25 quadros por segundo e termina o envio do par antes de compor outro.
 

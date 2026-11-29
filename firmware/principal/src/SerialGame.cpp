@@ -35,6 +35,7 @@ const char* name(ConfirmationStatus value) {
     case ConfirmationStatus::VerifyCapture: return "VerifyCapture";
     case ConfirmationStatus::Incomplete: return "Incomplete";
     case ConfirmationStatus::Settling: return "Settling";
+    case ConfirmationStatus::Ready: return "Ready";
     case ConfirmationStatus::Accepted: return "Accepted";
     case ConfirmationStatus::UnexpectedPromotion: return "UnexpectedPromotion";
     case ConfirmationStatus::NoMove: return "NoMove";
@@ -221,7 +222,9 @@ std::string SerialGame::status() const {
       " pending=" + std::to_string(app_.confirming()) + " red=" + std::to_string(lights.red) + " yellow=" + std::to_string(lights.yellow) +
       " saved=" + std::to_string(app_.saved()) + " check=" + std::to_string(position.inCheck) +
       " last=" + (app_.record().lastSan().empty() ? "-" : app_.record().lastSan()) + "\n";
-  if (app_.game().state() == GameState::AwaitingCapture) {
+  if (app_.game().state() == GameState::AwaitingCapture && app_.issue() == ConfirmationStatus::Ready)
+    output += "CAPTURE_READY 1\n";
+  else if (app_.game().state() == GameState::AwaitingCapture) {
     output += "CAPTURE";
     for (Square sq = 0; sq < 64; ++sq) {
       if (app_.game().captureTargets() & (Occupancy{1} << sq)) {
@@ -352,15 +355,12 @@ std::string SerialGame::dispatch(const std::string& line) {
     inputLost();
     return "OK interrupt\n";
   }
-  if ((bare && verb.size() == 1) || verb == "promote") {
-    const std::string key = bare ? verb : arg;
-    const auto index = key.size() == 1 ? std::string("qrbnQRBN").find(key[0]) : std::string::npos;
+  if (bare && verb.size() == 1) {
+    const auto index = std::string("qrbnQRBN").find(verb.front());
     if (index != std::string::npos) {
-      if (!app_.promote(static_cast<Promotion>(1 + index % 4))) return "ERROR Promotion\n";
-      if (simulation_) advance(board::SCAN_INTERVAL_MS);
+      if (!app_.promote(static_cast<Promotion>(1 + index % 4), now_)) return "ERROR Promotion\n";
       return "OK promote\n";
     }
-    if (verb == "promote") return "ERROR Promotion\n";
   }
   if (verb == "sync" || verb == "observe" || verb == "lift" || verb == "place") {
     if (!simulation_) return "ERROR SimulationOnly\n";

@@ -18,7 +18,7 @@ class BoardApp {
   void restartSampling();
   void inputLost();
   chessboard::ConfirmationStatus confirm(std::uint32_t now);
-  bool promote(chessboard::Promotion piece);
+  bool promote(chessboard::Promotion piece, std::uint32_t now);
   bool finish(bool resignation = false, chessboard::Color player = chessboard::Color::White);
   void setComputerMode(bool enabled);
   bool computerMode() const { return computerMode_; }
@@ -27,7 +27,7 @@ class BoardApp {
   }
   const chessboard::Move& suggestedMove() const { return suggestion_; }
   std::string suggestedCoordinates() const;
-  bool confirming() const { return pending_; }
+  bool confirming() const { return intent_ != 0; }
   bool savePending() const { return !lesson_ && record_.finished() && !saved_; }
   bool saved() const { return saved_; }
   void acknowledgeSave() { saved_ = record_.finished(); }
@@ -49,7 +49,7 @@ class BoardApp {
   chessboard::RecordStatus fault() const { return fault_; }
 
  private:
-  chessboard::ConfirmationStatus evaluate(std::uint32_t now, bool promotionOnly = false);
+  chessboard::ConfirmationStatus evaluate(std::uint32_t now);
   void updateSuggestion();
   bool computerMode_ = false;
   chessboard::Move suggestion_{};
@@ -61,7 +61,9 @@ class BoardApp {
   std::uint32_t lastSample_ = 0, positionSince_ = 0, lastMoveAt_ = 0;
   chessboard::Move lastMove_{};
   chessboard::Piece lastVictim_ = chessboard::Piece::Empty;
-  bool pending_ = false, changed_ = false, requalifying_ = false;
+  // Squares differing from the official board when this gesture was confirmed.
+  chessboard::Occupancy intent_ = 0;
+  bool changed_ = false, requalifying_ = false;
   const Tutorial* lesson_ = nullptr;
   chessboard::ConfirmationStatus issue_ = chessboard::ConfirmationStatus::NoMove;
   bool lastEnPassant_ = false;

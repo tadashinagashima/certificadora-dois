@@ -42,15 +42,19 @@ bool compatibleGesture(const Move& move, Occupancy initial,
   return true;
 }
 
+bool isCastling(Piece moved, const Move& move) {
+  const int offset = int(move.to) - int(move.from);
+  return (moved == Piece::WhiteKing || moved == Piece::BlackKing) && (offset == 2 || offset == -2);
+}
+
 // THC has already checked legality. Only the physical footprint is needed here.
 Occupancy moveOccupancy(const ChessAdapter& position, Occupancy initial, const Move& move) {
   const Occupancy dest = Occupancy{1} << move.to;
   Occupancy result = (initial & ~(Occupancy{1} << move.from)) | dest;
   const auto piece = position.pieceAt(move.from);
-  const int delta = int(move.to) - int(move.from);
-  if ((piece == Piece::WhiteKing || piece == Piece::BlackKing) && (delta == 2 || delta == -2)) {
+  if (isCastling(piece, move)) {
     const int rank = move.from & 56;
-    const bool shortSide = delta == 2;
+    const bool shortSide = move.to > move.from;
     result &= ~(Occupancy{1} << (rank + (shortSide ? 7 : 0)));
     result |= Occupancy{1} << (rank + (shortSide ? 5 : 3));
   } else if ((piece == Piece::WhitePawn || piece == Piece::BlackPawn) &&

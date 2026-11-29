@@ -41,6 +41,7 @@ class MoveTracker {
   void markInputInterrupted();
 
   AttemptSnapshot snapshot() const;
+  std::size_t frameCount() const { return attempt_.frameCount; }
   Occupancy currentOccupancy() const { return attempt_.currentOccupancy; }
 
   // Start another attempt at the last observed occupancy.

@@ -1,4 +1,6 @@
 #include "SerialGame.h"
+#include "PromotionText.h"
+#include <cctype>
 
 #include <cstdio>
 
@@ -47,16 +49,6 @@ const char* name(ConfirmationStatus value) {
     case ConfirmationStatus::ApplyFailed: return "ApplyFailed";
     case ConfirmationStatus::GameFinished: return "GameFinished";
     case ConfirmationStatus::UnexpectedMove: return "UnexpectedMove";
-  }
-  return "Unknown";
-}
-const char* name(Promotion value) {
-  switch (value) {
-    case Promotion::None: return "None";
-    case Promotion::Queen: return "Q";
-    case Promotion::Rook: return "R";
-    case Promotion::Bishop: return "B";
-    case Promotion::Knight: return "N";
   }
   return "Unknown";
 }
@@ -184,13 +176,6 @@ std::string SerialGame::end(bool resignation, Color player) {
   return "OK finish\n";
 }
 
-void SerialGame::inputLost() {
-  // UART errors do not imply loss of independent physical sensor readings.
-  if (!simulation_) return;
-  app_.inputLost();
-  simAvailable_ = false;
-}
-
 void SerialGame::advance(std::uint32_t duration) {
   while (duration) {
     const auto step = duration > 5 ? 5U : duration;
@@ -207,7 +192,7 @@ std::string SerialGame::status() const {
   const auto attempt = app_.game().attempt();
   const auto& position = app_.game().positionStatus();
   std::string output = std::string("STATE ") + name(app_.game().state()) + " fault=" + name(app_.fault()) +
-      " plies=" + std::to_string(app_.record().plyCount()) + " promotion=" + name(app_.game().selectedPromotion()) +
+      " plies=" + std::to_string(app_.record().plyCount()) + " promotion=" + promotionLabel(app_.game().selectedPromotion()).key +
       " record_finished=" + std::to_string(app_.record().finished()) +
       " frames=" + std::to_string(attempt.frameCount) + " reliable=" + std::to_string(attempt.reliable()) +
       " overflow=" + std::to_string(attempt.historyOverflow) + " interrupted=" + std::to_string(attempt.inputInterrupted) + "\n";
@@ -290,8 +275,8 @@ std::string SerialGame::dispatch(const std::string& line) {
   }
   if (verb == "help" && bare) {
     if (!simulation_)
-      return "COMMANDS new, confirm, tutorial roque|promocao|en-passant|restart, mode cpu|local, oled 100|400, Q|R|B|N, finish, resign white|black, save, status, pgn, metrics, help\n";
-    std::string text = "COMMANDS new [scenario], confirm, tutorial roque|promocao|en-passant|restart, sync, observe HEX16, lift SQ, place SQ, Q|R|B|N, interrupt, finish, resign white|black, status, pgn, help\nSCENARIOS";
+      return "COMMANDS new, confirm, tutorial roque|promocao|en-passant|restart, mode cpu|local, oled 100|400, D|T|B|C, finish, resign white|black, save, status, pgn, metrics, help\n";
+    std::string text = "COMMANDS new [scenario], confirm, tutorial roque|promocao|en-passant|restart, sync, observe HEX16, lift SQ, place SQ, D|T|B|C, interrupt, finish, resign white|black, status, pgn, help\nSCENARIOS";
     for (const auto& item : scenarios) text += std::string(" ") + item.id;
     return text + "\nIO mode cpu|local, save, raw HEX16, wait MS\n";
   }
@@ -311,7 +296,7 @@ std::string SerialGame::dispatch(const std::string& line) {
     return "OK mode " + arg + "\n";
   }
   if (verb == "status" && bare) return status();
-  if (verb == "hello" && bare) return "PROTOCOL 3\n";
+  if (verb == "hello" && bare) return std::string("PROTOCOL ") + protocolVersion + "\n";
   if (verb == "pgn") {
     if (!bare && (app_.tutorial() || !app_.record().finished() || arg != sessionId())) return "ERROR Session\n";
     return "PGN_BEGIN\n" + app_.record().pgn() + "PGN_END\n";
@@ -352,14 +337,15 @@ std::string SerialGame::dispatch(const std::string& line) {
   if (verb == "confirm" && bare) return confirm();
   if (verb == "interrupt" && bare) {
     if (!simulation_) return "ERROR SimulationOnly\n";
-    inputLost();
+    app_.inputLost();
+    simAvailable_ = false;
     return "OK interrupt\n";
   }
   if (bare && verb.size() == 1) {
-    const auto index = std::string("qrbnQRBN").find(verb.front());
-    if (index != std::string::npos) {
-      if (!app_.promote(static_cast<Promotion>(1 + index % 4), now_)) return "ERROR Promotion\n";
-      return "OK promote\n";
+    const int key = std::toupper(static_cast<unsigned char>(verb.front()));
+    for (auto piece : {Promotion::Queen, Promotion::Rook, Promotion::Bishop, Promotion::Knight}) {
+      if (key == promotionLabel(piece).key[0])
+        return app_.promote(piece, now_) ? "OK promote\n" : "ERROR Promotion\n";
     }
   }
   if (verb == "sync" || verb == "observe" || verb == "lift" || verb == "place") {

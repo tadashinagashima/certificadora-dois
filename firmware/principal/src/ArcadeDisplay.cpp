@@ -1,4 +1,6 @@
 #include "ArcadeDisplay.h"
+#include "PromotionText.h"
+#include <U8x8lib.h>
 #include <algorithm>
 #include <bitset>
 #include <cstdio>
@@ -126,9 +128,9 @@ void threat(Frame& left, Frame& right, const BoardApp& app, unsigned age, bool m
       stage.pixel(x, 14);
       stage.pixel(x, 47);
     }
-    if (age >= 900) {
-      stage.burst(166, 31, age - 900);
-      stage.piece(49, slide(age, 900, 460, 37, 18), queen);
+    if (age >= crownMs) {
+      stage.burst(166, 31, age - crownMs);
+      stage.piece(49, slide(age, crownMs, 460, 37, 18), queen);
     }
     left.center(whiteKing ? "PRETAS VENCEM" : "BRANCAS VENCEM", 54);
   } else {
@@ -154,8 +156,7 @@ void threat(Frame& left, Frame& right, const BoardApp& app, unsigned age, bool m
 void replay(Frame& left, Frame& right, const BoardApp& app, unsigned age) {
   const Move move = app.lastMove();
   const auto moved = app.game().position().pieceAt(move.to);
-  const bool castle = (moved == Piece::WhiteKing || moved == Piece::BlackKing) &&
-                      std::abs(int(move.to) - int(move.from)) == 2;
+  const bool castle = isCastling(moved, move);
   const bool promo = move.promotion != Promotion::None;
   const bool ep = app.lastEnPassant();
   const bool capture = app.lastVictim() != Piece::Empty;
@@ -214,11 +215,13 @@ void replay(Frame& left, Frame& right, const BoardApp& app, unsigned age) {
   right.center(coordinate(move.to).c_str(), 49, 2);
 }
 
-std::string firstSquare(Occupancy mask) {
-  for (uint8_t i = 0; i < 64; ++i)
-    if (mask & (Occupancy{1} << i)) return coordinate(i);
-  return {};
+Square firstIndex(Occupancy mask) {
+  for (Square i = 0; i < 64; ++i)
+    if (mask & (Occupancy{1} << i)) return i;
+  return kInvalidSquare;
 }
+
+std::string firstSquare(Occupancy mask) { return coordinate(firstIndex(mask)); }
 
 void boardMap(Frame& f, Occupancy occupied, Occupancy focus, unsigned now) {
   for (unsigned i = 0; i < 64; ++i) {
@@ -253,11 +256,6 @@ void gesture(Frame& f, Piece piece, bool lower, unsigned now) {
   }
 }
 
-Square firstIndex(Occupancy mask) {
-  for (Square i = 0; i < 64; ++i)
-    if (mask & (Occupancy{1} << i)) return i;
-  return kInvalidSquare;
-}
 
 void border(Frame& panel, unsigned phase) {
   for (int x = 0; x < 128; ++x)
@@ -321,7 +319,8 @@ void render(Frame& left, Frame& right, const BoardApp& app, std::uint32_t now) {
     auto hint = firstSquare(options);
     if (others) hint += (others & (others - 1)) ? " ..." : " " + firstSquare(others);
     right.text(hint.c_str(), 58, 23, others ? 1 : 2);
-    right.text("DESTINO", 62, 50);
+    const auto promotion = app.suggestedMove().promotion;
+    right.text(promotion != Promotion::None && app.computerMode() ? promotionLabel(promotion).name : "DESTINO", 62, 50);
     return;
   }
   if (game.state() == GameState::AwaitingPromotion) {
@@ -342,21 +341,19 @@ void render(Frame& left, Frame& right, const BoardApp& app, std::uint32_t now) {
     if (t >= 680) stage.burst(68, 29, t-680);
     left.center("PROMOCAO", 54);
     if (app.computerMode() && guided != Promotion::None) {
-      const char* names[] = {"DAMA", "TORRE", "BISPO", "CAVALO"};
       right.center("PECA DA MAQUINA", 2);
       sprite(right, 52, 18, shapes[index]);
-      right.center(names[index], 50);
+      right.center(promotionLabel(guided).name, 50);
       return;
     }
     for (unsigned i=0; i<4; ++i) {
       sprite(right, 4+32*i, 19, shapes[i]);
-      const char label[] = {"QRBN"[i], 0};
-      right.text(label, 11+32*i, 49);
+      right.text(promotionText[i+1].key, 11+32*i, 49);
       if ((choice != Promotion::None || guided != Promotion::None) && i==index)
         for (int dx=3;dx<26;++dx) right.dot(32*i+dx,59);
     }
-    char prompt[] = "PRESSIONE Q";
-    prompt[sizeof(prompt)-2] = "QRBN"[index];
+    char prompt[16];
+    std::snprintf(prompt, sizeof(prompt), "PRESSIONE %s", promotionLabel(guided).key);
     right.center(choice != Promotion::None ? "AGUARDE O POUSO" : guided != Promotion::None ? prompt : "ESCOLHA A PECA", 2);
     return;
   }
@@ -379,7 +376,9 @@ void render(Frame& left, Frame& right, const BoardApp& app, std::uint32_t now) {
     header(right, hasGuide ? "PROXIMA ACAO" : "CASAS ALTERADAS");
     boardMap(right, observed, extra | missing, now);
     if (focus < 64) right.text(coordinate(focus).c_str(), 67, 24, 2);
-    right.text(app.confirming() ? "AGUARDE" : "ENTER", 63, 49);
+    const char* hint = guided.promotion != Promotion::None ? promotionLabel(guided.promotion).name :
+                       app.confirming() ? "AGUARDE" : "ENTER";
+    right.text(hint, 63, 49);
     return;
   }
   if (ply && observed == expected) {
@@ -390,13 +389,13 @@ void render(Frame& left, Frame& right, const BoardApp& app, std::uint32_t now) {
       replay(left, right, app, age);
       return;
     }
-    if (check && age - moveTime < (mate ? 2400u : 1800u)) {
+    if (check && age - moveTime < threatMs(mate)) {
       threat(left, right, app, age - moveTime, mate);
       return;
     }
   }
   if (finished) {
-    const bool complete = lesson && ply == lesson->count;
+    const bool complete = app.lessonComplete();
     const auto end = game.ending();
     const char* reason = complete ? "LICAO CONCLUIDA" : end.reason == EndReason::Checkmate ? "XEQUE-MATE" :
       end.reason == EndReason::Stalemate ? "AFOGAMENTO" : end.reason == EndReason::InsufficientMaterial ?
@@ -426,7 +425,10 @@ void render(Frame& left, Frame& right, const BoardApp& app, std::uint32_t now) {
     header(right, lesson->title);
     right.center(route(app.suggestedMove()).c_str(), 16, 2);
     right.center(step->cue, 39);
-    right.center(app.confirming() ? "Complete o gesto" : step->move.promotion != Promotion::None ? "Promova na mesa" : "Enter confirma", 54);
+    const auto promotion = step->move.promotion;
+    if (promotion != Promotion::None) {
+      right.center((std::string("Ao pousar use ") + promotionLabel(promotion).key).c_str(), 54);
+    } else right.center(app.confirming() ? "Complete o gesto" : "Enter confirma", 54);
     return;
   }
   if (game.positionStatus().inCheck) header(left, "XEQUE");
@@ -466,7 +468,9 @@ void render(Frame& left, Frame& right, const BoardApp& app, std::uint32_t now) {
     for (int i=0; i<8; ++i) sprite(right, 2+16*i, 2+(i+now/270)%2, pawn, 1);
   }
   right.center(focus.c_str(), 22, focus.size() <= 8 ? 2 : 1);
-  right.center(app.confirming() ? "Complete o gesto" : "Enter confirma", 53);
+  const auto promotion = app.suggestedMove().promotion;
+  right.center(promotion != Promotion::None ? promotionLabel(promotion).name :
+               app.confirming() ? "Complete o gesto" : "Enter confirma", 53);
 }
 
 } // namespace arcade

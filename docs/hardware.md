@@ -78,7 +78,7 @@ Cada GPIO alimenta o ânodo do LED pelo respectivo resistor. O cátodo vai ao GN
 
 As medidas da montagem dão luminosidades visualmente semelhantes nos três indicadores.
 
-O transdutor passivo LS1, reaproveitado de headset, tem resistência medida de **32,6 Ω**. O circuito é GPIO23/R1 da DevKit → resistor R10 de **330 Ω** → LS1 → GND. Com 3,3 V, a estimativa resistiva do pico é 9,1 mA. O PWM usa onda quadrada de 50% durante cada nota e duty zero entre efeitos. O comando `t` do diagnóstico combina cada cor com um motivo curto para conferir associação, volume à distância de jogo e silêncio em repouso. Na bancada, os três motivos foram distinguíveis. A aplicação reportou duty 511 durante a nota e zero no repouso, na escala de 10 bits do LEDC.
+O transdutor passivo LS1, reaproveitado de headset, tem resistência medida de **32,6 Ω**. O circuito é GPIO23/R1 da DevKit → resistor R10 de **330 Ω** → LS1 → GND. Com 3,3 V, a estimativa resistiva do pico é 9,1 mA. O PWM usa onda quadrada de 50% durante cada nota e duty zero entre efeitos. O comando `t` do diagnóstico combina cada cor com um motivo curto para conferir associação, volume à distância de jogo e silêncio em repouso. O comando `s` percorre os efeitos individualmente para avaliação no transdutor instalado. A aplicação reportou duty 511 durante a nota e zero no repouso, na escala de 10 bits do LEDC.
 
 ## Mecânica e montagem
 

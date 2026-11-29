@@ -4,12 +4,14 @@ Projeto de Engenharia de Computação da UTFPR, Câmpus Cornélio Procópio, par
 
 ![Os dois OLEDs durante uma partida, da vez das brancas à captura em D5](docs/preview/partida.gif)
 
+[Ouvir o tabuleiro em jogo · vídeo de 16 segundos](docs/preview/sons-do-tabuleiro.mp4)
+
 ## Jogar no protótipo
 
 1. Conecte a DevKit V1 de 30 pinos por USB de dados. [Compile e grave o firmware](docs/firmware.md#compilar-e-gravar-o-esp32).
 2. Feche o monitor serial e abra `python firmware/terminal.py --port COM9` com a porta da placa. O ambiente PlatformIO inclui pySerial. Em outro Python, instale `pyserial==3.5`.
 3. O terminal abre na mesa atual. Uma placa recém-ligada inicia em **dois jogadores**. Pressione 4 para jogar contra a máquina, 2 para escolher uma lição ou 6 para editar os nomes. Monte as peças com A1 à esquerda das brancas. O LED verde indica prontidão.
-4. Mova as peças e pressione **Enter uma vez**. Os OLEDs orientam a conclusão de um gesto incompleto. Na promoção, leve o peão à última fileira e pressione **Q, R, B ou N** quando a escolha aparecer. A escolha abre no primeiro pouso qualificado e aceita maiúsculas ou minúsculas durante a estabilização ou a troca física. Na vez da máquina, coloque a peça indicada pela THC.
+4. Mova as peças e pressione **Enter uma vez**. Os OLEDs orientam a conclusão de um gesto incompleto. Na promoção, leve o peão à última fileira e pressione **D, T, B ou C** quando a escolha aparecer. A escolha abre no primeiro pouso qualificado e aceita maiúsculas ou minúsculas durante a estabilização ou a troca física. Na vez da máquina, os OLEDs indicam de antemão a peça a colocar no destino. Uma torre escolhida com T aparece como `=R` na notação da partida.
 5. Use `finish` para encerrar ou `resign white` / `resign black` para registrar abandono. Aguarde o caminho do PGN antes de desligar. Se a gravação falhar, mantenha a placa ligada e use `pasta CAMINHO` e `save`.
 
 A confirmação pede **500 ms de estabilidade** da posição final. Se você já terminou e aguardou, Enter aproveita o tempo transcorrido.

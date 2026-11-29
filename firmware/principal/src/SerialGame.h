@@ -6,12 +6,13 @@
 
 namespace principal {
 
+constexpr char protocolVersion[] = "4";
+
 // Console adapter; simulated inputs are explicitly disabled on the physical board.
 class SerialGame {
  public:
   SerialGame(bool simulation, std::uint64_t bootId) : simulation_(simulation), bootId_(bootId) {}
   std::string command(const std::string& line, std::uint32_t now);
-  void inputLost();
   BoardApp& app() { return app_; }
 
  private:

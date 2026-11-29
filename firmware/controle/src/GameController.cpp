@@ -10,14 +10,18 @@ void GameController::reset() {
   *this = GameController{};
 }
 
+void GameController::leaveInteraction(GameState state, std::size_t evidenceFrom) {
+  state_ = state;
+  evidenceFrom_ = evidenceFrom;
+  captureTargets_ = 0;
+  promotionSquare_ = kInvalidSquare;
+  selection_ = Promotion::None;
+}
+
 void GameController::clearAttempt() {
   tracker_.discardAttempt();
-  evidenceFrom_ = 0;
-  captureTargets_ = 0;
-  promotionPath_ = {};
-  selection_ = Promotion::None;
-  if (state_ == GameState::AwaitingCapture || state_ == GameState::AwaitingPromotion)
-    state_ = GameState::Tracking;
+  const bool waiting = state_ == GameState::AwaitingCapture || state_ == GameState::AwaitingPromotion;
+  leaveInteraction(waiting ? GameState::Tracking : state_, 0);
 }
 
 void GameController::observe(Occupancy occupancy, std::uint32_t timestampMs, Occupancy briefLandings) {
@@ -25,13 +29,9 @@ void GameController::observe(Occupancy occupancy, std::uint32_t timestampMs, Occ
 
   const Occupancy changed = tracker_.currentOccupancy() ^ occupancy;
   const Occupancy allowed = state_ == GameState::AwaitingCapture ? captureTargets_ :
-      state_ == GameState::AwaitingPromotion ? Occupancy{1} << promotionPath_.to : 0;
+      state_ == GameState::AwaitingPromotion ? Occupancy{1} << promotionSquare_ : 0;
   if (allowed && (changed & ~allowed)) {
-    evidenceFrom_ = tracker_.snapshot().frameCount;
-    state_ = GameState::Tracking;
-    captureTargets_ = 0;
-    promotionPath_ = {};
-    selection_ = Promotion::None;
+    leaveInteraction(GameState::Tracking, tracker_.frameCount());
   }
   tracker_.observe(occupancy, timestampMs, briefLandings);
 
@@ -46,12 +46,8 @@ void GameController::observe(Occupancy occupancy, std::uint32_t timestampMs, Occ
 void GameController::resumeObservation(Occupancy occupancy, std::uint32_t now) {
   if (state_ != GameState::AwaitingPosition && state_ != GameState::Finished) {
     tracker_ = MoveTracker{};
-    evidenceFrom_ = 0;
-    promotionPath_ = {};
     tracker_.observe(position_.occupancy(), now);
-    selection_ = Promotion::None;
-    captureTargets_ = 0;
-    state_ = GameState::Tracking;
+    leaveInteraction(GameState::Tracking, 0);
   }
   observe(occupancy, now);
 }
@@ -59,9 +55,7 @@ void GameController::resumeObservation(Occupancy occupancy, std::uint32_t now) {
 void GameController::markInputInterrupted() {
   if (state_ == GameState::Finished) return;
   tracker_.markInputInterrupted();
-  captureTargets_ = 0;
-  selection_ = Promotion::None;
-  state_ = GameState::AwaitingPosition;
+  leaveInteraction(GameState::AwaitingPosition, 0);
 }
 
 ConfirmationResult GameController::review(const Move* expected, bool requested, bool machinePromotion) {
@@ -75,7 +69,7 @@ ConfirmationResult GameController::review(const Move* expected, bool requested, 
     snapshot = tracker_.snapshot();
   }
   if (state_ == GameState::AwaitingPromotion &&
-      !(snapshot.currentOccupancy & (Occupancy{1} << promotionPath_.to)))
+      !(snapshot.currentOccupancy & (Occupancy{1} << promotionSquare_)))
     return {ConfirmationStatus::Incomplete, {}};
   const auto choice = machinePromotion && expected ? expected->promotion : selection_;
   const auto result = interpretMove(snapshot, position_, choice, evidenceFrom_, expected);
@@ -104,13 +98,13 @@ ConfirmationResult GameController::review(const Move* expected, bool requested, 
       if (result.status == I::PromotionRequired ||
           (expected && expected->promotion != move.promotion)) {
         captureTargets_ = 0;
-        promotionPath_ = move;
+        promotionSquare_ = move.to;
         selection_ = Promotion::None;
         state_ = GameState::AwaitingPromotion;
         return {result.status == I::PromotionRequired ? C::PromotionRequired : C::UnexpectedPromotion, {}};
       }
       if (machinePromotion && move.promotion != Promotion::None) {
-        promotionPath_ = move;
+        promotionSquare_ = move.to;
         selection_ = move.promotion;
         state_ = GameState::AwaitingPromotion;
         captureTargets_ = 0;
@@ -123,13 +117,7 @@ ConfirmationResult GameController::review(const Move* expected, bool requested, 
       markInputInterrupted();
       return {result.status == I::PositionMismatch ? C::PositionMismatch : C::UnreliableInput, {}};
   }
-  if (requested) {
-    captureTargets_ = 0;
-    selection_ = Promotion::None;
-    promotionPath_ = {};
-    evidenceFrom_ = snapshot.frameCount;
-    state_ = GameState::Tracking;
-  }
+  if (requested) leaveInteraction(GameState::Tracking, snapshot.frameCount);
   return {result.status == I::Identified || result.status == I::PromotionRequired ? C::UnexpectedMove :
           result.status == I::Ambiguous ? C::Ambiguous : C::NoLegalMatch, {}};
 }
@@ -191,10 +179,8 @@ void GameController::checkAutomaticEnd() {
 }
 
 void GameController::end(EndReason reason, GameResult result) {
-  captureTargets_ = 0;
-  state_ = GameState::Finished;
+  leaveInteraction(GameState::Finished, 0);
   ending_ = {reason, result};
-  selection_ = Promotion::None;
 }
 
 GameState GameController::state() const { return state_; }

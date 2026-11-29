@@ -86,10 +86,24 @@ void toggleMeasurementColumn() {
   Serial.println("Medir ROW_1..8 com contatos da coluna a abertos/fechados. v ou r libera.");
 }
 
+void audition() {
+  using board::Cue;
+  static constexpr struct { Cue cue; const char* name; } choices[] = {
+    {Cue::Move, "lance"}, {Cue::Capture, "captura"}, {Cue::Castle, "roque"},
+    {Cue::EnPassant, "en passant"}, {Cue::Promote, "promocao"}, {Cue::Check, "xeque"},
+    {Cue::Mate, "xeque-mate"}, {Cue::Lesson, "licao concluida"}, {Cue::Finish, "fim de partida"},
+    {Cue::Prompt, "conferencia"}, {Cue::Correct, "correcao"}
+  };
+  static unsigned next = 0;
+  Serial.printf("Som: %s\n", choices[next].name);
+  sound.play(choices[next].cue, millis());
+  next = (next + 1) % (sizeof(choices) / sizeof(choices[0]));
+}
+
 void printHelp() {
   Serial.println("DIAGNOSTICO, NAO E FIRMWARE DE XADREZ. Serial 115200 baud.");
   Serial.println("m=matriz; r=reset MCP; v=COL_a fixa/liberar para medicao; ?=ajuda");
-  Serial.println("o=consultar OLEDs; t=verde/agudo, amarelo/duplo, vermelho/grave");
+  Serial.println("o=consultar OLEDs; t=LEDs com sons; s=ouvir o proximo efeito");
   Serial.println("Transicoes da matriz sao brutas, sem debounce e sem historico persistente.");
 }
 
@@ -131,6 +145,7 @@ void loop() {
                         Wire1.endTransmission() == 0 ? "ACK" : "sem resposta");
         }
         break;
+      case 's': audition(); break;
       case 't':
         indicatorTest = true;
         indicatorStart = millis();

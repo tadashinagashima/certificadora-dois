@@ -5,7 +5,7 @@
 
 namespace board {
 
-enum class Cue { Move, Capture, Castle, EnPassant, Promote, Check, Finish, Correct, Prompt };
+enum class Cue { Move, Capture, Castle, EnPassant, Promote, Check, Mate, Lesson, Finish, Correct, Prompt };
 
 class ArcadeSound {
  public:
@@ -17,15 +17,34 @@ class ArcadeSound {
   }
 
   void play(Cue cue, uint32_t now) {
-    static constexpr Note move[] = {{659, 65}, {988, 90}, {}};
-    static constexpr Note capture[] = {{1047, 55}, {784, 55}, {523, 65}, {1047, 100}, {}};
-    static constexpr Note castle[] = {{392,65},{0,30},{523,65},{784,110},{}};
-    static constexpr Note pass[] = {{988,45},{740,45},{0,55},{1175,90},{}};
-    static constexpr Note promote[] = {{523,55},{659,55},{784,60},{1047,105},{}};
-    static constexpr Note check[] = {{784, 100}, {0, 55}, {1175, 160}, {}};
-    static constexpr Note finish[] = {{523, 90}, {659, 90}, {784, 90}, {1047, 210}, {}};
-    static constexpr Note correct[] = {{494, 110}, {370, 150}, {}};
-    static constexpr Note prompt[] = {{659, 85}, {0, 65}, {659, 85}, {}};
+    // A short A–D answer recurs in the quiet move, the lesson and the mate.
+    // A zero frequency articulates a rest; a zero duration ends the phrase.
+    static constexpr Note move[] = {{880,28}, {0,18}, {1175,48}, {}};
+    static constexpr Note capture[] = {
+      {1397,16}, {1047,18}, {740,21}, {294,72}, {0,38}, {440,26}, {587,53}, {}
+    };
+    static constexpr Note castle[] = {
+      {294,66}, {440,35}, {0,58}, {880,36}, {587,80}, {}
+    };
+    static constexpr Note pass[] = {
+      {1047,24}, {988,24}, {784,36}, {0,69}, {440,24}, {880,58}, {}
+    };
+    static constexpr Note promote[] = {
+      {587,31}, {698,27}, {659,24}, {880,32}, {1047,31}, {0,24}, {1175,98}, {}
+    };
+    static constexpr Note check[] = {
+      {587,59}, {622,77}, {0,77}, {587,32}, {0,24}, {831,110}, {}
+    };
+    static constexpr Note mate[] = {
+      {294,94}, {0,32}, {440,42}, {0,23}, {587,126}, {0,75},
+      {698,54}, {784,49}, {880,84}, {0,46}, {1175,187}, {587,80}, {}
+    };
+    static constexpr Note lesson[] = {
+      {880,42}, {1175,66}, {0,57}, {784,32}, {988,42}, {1175,110}, {}
+    };
+    static constexpr Note finish[] = {{880,54}, {0,27}, {659,82}, {587,134}, {}};
+    static constexpr Note correct[] = {{494,51}, {466,38}, {0,33}, {330,90}, {}};
+    static constexpr Note prompt[] = {{659,41}, {0,60}, {880,46}, {0,24}, {784,51}, {}};
     switch (cue) {
       case Cue::Move: next_ = move; break;
       case Cue::Capture: next_ = capture; break;
@@ -33,6 +52,8 @@ class ArcadeSound {
       case Cue::EnPassant: next_ = pass; break;
       case Cue::Promote: next_ = promote; break;
       case Cue::Check: next_ = check; break;
+      case Cue::Mate: next_ = mate; break;
+      case Cue::Lesson: next_ = lesson; break;
       case Cue::Finish: next_ = finish; break;
       case Cue::Correct: next_ = correct; break;
       case Cue::Prompt: next_ = prompt; break;

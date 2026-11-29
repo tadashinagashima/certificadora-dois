@@ -50,6 +50,7 @@ class GameController {
   const PositionStatus& positionStatus() const { return positionStatus_; }
 
  private:
+  void leaveInteraction(GameState state, std::size_t evidenceFrom);
   void checkAutomaticEnd();
   void end(EndReason reason, GameResult result);
 
@@ -61,7 +62,7 @@ class GameController {
   GameEnd ending_{};
   std::size_t evidenceFrom_ = 0;
   Occupancy captureTargets_ = 0;
-  Move promotionPath_{};
+  Square promotionSquare_ = kInvalidSquare;
 };
 
 }  // namespace chessboard

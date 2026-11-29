@@ -24,6 +24,7 @@ struct InterpretationResult {
   bool promotionCapture = false;
 };
 
+bool isCastling(Piece moved, const Move& move);
 Occupancy moveOccupancy(const ChessAdapter& position, Occupancy initial, const Move& move);
 
 // The observed footprint may be a completed move or a legal intermediate gesture.

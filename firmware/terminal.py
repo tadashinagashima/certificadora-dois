@@ -26,13 +26,16 @@ LESSONS = {
                    "O destino da captura fica vazio e o peão capturado sai da casa vizinha."),
 }
 
+PROMOTION_NAMES = {"D": "dama", "T": "torre", "B": "bispo", "C": "cavalo"}
+
+
 HELP = """Comandos de partida
   Enter             Confirma o gesto completo. Também aceita confirm.
   tutorial          Escolhe roque, promoção ou en passant.
   repetir           Reinicia a montagem da lição atual.
   nomes             Escolhe os nomes exibidos no letreiro do OLED.
   new               Abre uma partida após encerrar e salvar a anterior.
-  Q / R / B / N     Uma tecla escolhe e conclui a promoção.
+  D / T / B / C     Uma tecla escolhe e conclui a promoção.
   finish            Encerra e salva o PGN.
   resign white|black  Registra abandono das brancas ou pretas e salva.
   status / pgn      Consulta os sensores e a posição / exibe o registro.
@@ -51,7 +54,7 @@ HINTS = {
     "CONFIRM Accepted": "Lance aceito.",
     "CONFIRM UnexpectedMove": "Ajuste as peças para o lance indicado e confirme novamente.",
     "CONFIRM NoMove": "Nenhum movimento detectado.",
-    "CONFIRM PromotionRequired": "Pressione Q, R, B ou N.",
+    "CONFIRM PromotionRequired": "Pressione D, T, B ou C.",
     "CONFIRM UnreliableInput": "Aguarde os sensores e reponha a última posição aceita.",
     "CONFIRM NoLegalMatch": "Lance inválido. Corrija diretamente na mesa e pressione Enter.",
     "CONFIRM Ambiguous": "Movimento inconclusivo. Ajuste as peças e confirme novamente.",
@@ -61,7 +64,7 @@ HINTS = {
     "ERROR ActiveGame": "Use finish para salvar esta partida antes de abrir outra mesa.",
     "ERROR Tutorial": "Escolha tutorial roque, tutorial promocao ou tutorial en-passant.",
     "ERROR OledBus": "Falha ao iniciar Wire1. Consulte tecnico para verificar as telas.",
-    "ERROR Promotion": "Leve o peão à última fileira e pressione Q, R, B ou N.",
+    "ERROR Promotion": "Leve o peão à última fileira e pressione D, T, B ou C.",
     "ERROR PlayerName": "Use até 24 letras, números, espaços, pontos, apóstrofos ou hífens.",
     "CONFIRM GameFinished": "A partida terminou. Use new para começar outra.",
     "CONFIRM ApplyFailed": "Falha ao aplicar o lance. Consulte o diagnóstico com tecnico.",
@@ -144,7 +147,11 @@ def show_position(lines, notice=""):
     cpu = sections.get("MODE") == "cpu"
     lesson_info = sections.get("LESSON", "").split()
     lesson = LESSONS.get(lesson_info[0]) if lesson_info else None
-    move = sections.get("TARGET", sections.get("CPU", "")).upper() if state == "Tracking" else ""
+    guidance = sections.get("TARGET", sections.get("CPU", "")).upper()
+    route, _, promotion = guidance.partition("=")
+    move = route if state == "Tracking" else ""
+    machine_piece = PROMOTION_NAMES.get(promotion) if "CPU" in sections else None
+    placement = f"Peça para {route[-2:]} · {machine_piece}" if machine_piece else ""
     side = "Brancas" if turn == "w" else "Pretas"
     player = sections.get("WHITE_NAME" if turn == "w" else "BLACK_NAME", "")
     if turn == "b" and cpu:
@@ -159,6 +166,8 @@ def show_position(lines, notice=""):
             f"Último lance   {io['last']}", ""]
     if state == "AwaitingCapture":
         targets = sections.get("CAPTURE", "").upper().split()
+        if placement:
+            rail.append(placement)
         if "CAPTURE_READY" in sections:
             rail.append("Confirmando a captura.")
         else:
@@ -183,23 +192,29 @@ def show_position(lines, notice=""):
                  "Use o desenho como referência.", "Confira as peças e as cores."]
     elif state == "AwaitingPromotion":
         rail += [colored("PROMOÇÃO", YELLOW)]
-        if "CPU" in sections and flags["promotion"] != "None":
-            rail.append(f"Peça da máquina: {flags['promotion']}.")
+        if machine_piece:
+            rail.append(placement)
         elif flags["promotion"] == "None":
-            target = sections.get("TARGET", sections.get("CPU", ""))
-            rail.append(f"Pressione {target[-1]}." if "=" in target else "Pressione Q, R, B ou N.")
+            rail.append(f"Pressione {promotion}." if promotion else "Pressione D, T, B ou C.")
         else:
             rail.append(f"Seleção: {flags['promotion']}   ·   Aguardando o pouso.")
     elif "CORRECT" in sections:
         rail += [colored("CORRIJA NA MESA", RED), move.replace(">", " → ") if move else "Ajuste a peça. Enter confirma."]
+        if placement:
+            rail.append(placement)
     elif io.get("pending") == "1":
-        rail += ["Complete o gesto na mesa."]
+        rail.append(placement or "Complete o gesto na mesa.")
     elif move:
         heading = f"PASSO {int(flags['plies']) + 1} DE {lesson_info[1]}" if lesson else "RESPOSTA DA MÁQUINA"
         rail += [colored(heading, CYAN), colored(move.replace(">", " → "), YELLOW)]
         if "CUE" in sections:
             rail.append(sections["CUE"])
-        rail.append("Escolha a peça ao chegar." if "=" in move else "Complete o gesto e pressione Enter.")
+        if machine_piece:
+            rail.append(placement)
+        elif promotion:
+            rail.append(f"Pressione {promotion} ao chegar.")
+        else:
+            rail.append("Complete o gesto e pressione Enter.")
     else:
         rail += ["SUA JOGADA", "Mova as peças. Enter confirma."]
     if io["check"] == "1" and state != "Finished":
@@ -433,8 +448,8 @@ def interact(writer, reader, args):
     def send(command):
         return request(writer, reader, command)
 
-    if "PROTOCOL 3" not in send("hello"):
-        raise ValueError("O dispositivo não respondeu com o protocolo 3. Atualize o firmware e o terminal juntos.")
+    if "PROTOCOL 4" not in send("hello"):
+        raise ValueError("O dispositivo não respondeu com o protocolo 4. Atualize o firmware e o terminal juntos.")
     directory = args.destino.resolve()
     interactive = sys.stdin.isatty() and sys.stdout.isatty()
     print(colored("TABULEIRO DE XADREZ", CYAN), " · ", args.port or "Simulador", sep="")
@@ -475,7 +490,8 @@ def interact(writer, reader, args):
             if any(line.startswith("STATE AwaitingPromotion ") for line in lines):
                 return lines
             playing = any(line.startswith("STATE Tracking ") for line in lines)
-            action = "[Enter] Confirmar   " if playing and "pending=1" not in key else ""
+            promotion_guided = any(line.startswith(("CPU ", "TARGET ")) and "=" in line for line in lines)
+            action = "[Enter] Confirmar   " if playing and not promotion_guided and "pending=1" not in key else ""
             print(colored(action, CYAN) + "[1] Posição   [2] Tutorial   [3] PGN   [4] Máquina   [5] Local   [6] Nomes   [?] Ajuda")
         for line in lines:
             if interactive and command == "pgn" and line in ("PGN_BEGIN", "PGN_END"):
@@ -519,7 +535,7 @@ def interact(writer, reader, args):
         # after the first qualified landing.
         state = send("status")
         if any(line.startswith("STATE AwaitingPromotion ") for line in state):
-            if not any(line.startswith("CPU ") for line in state) and key in "QRBNqrbn":
+            if not any(line.startswith("CPU ") for line in state) and key.upper() in PROMOTION_NAMES:
                 return True
             return None
         return not typed and key in "123456?"

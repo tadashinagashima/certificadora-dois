@@ -1,11 +1,12 @@
 #pragma once
 
 #include "BoardApp.h"
-#include <U8x8lib.h>
 
 namespace principal {
 namespace arcade {
 
+constexpr unsigned passMs = 500, crownMs = 900;
+constexpr unsigned threatMs(bool mate) { return mate ? 2400 : 1800; }
 constexpr unsigned portalMs = 590, rookMs = 670, impactMs = 800, promotionHitMs = 890;
 constexpr unsigned replayMs(bool check) { return check ? 1150 : 1500; }
 

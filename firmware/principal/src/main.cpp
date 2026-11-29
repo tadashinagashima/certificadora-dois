@@ -4,8 +4,7 @@
 #include "SerialGame.h"
 #include "../../BoardHardware.h"
 #include "Display.h"
-#include "ArcadeDisplay.h"
-#include "../../ArcadeSound.h"
+#include "GameAudio.h"
 #include <esp_random.h>
 
 SET_LOOP_TASK_STACK_SIZE(32 * 1024);
@@ -14,7 +13,7 @@ namespace {
 principal::SerialGame* game = nullptr;
 principal::LineReceiver receiver;
 board::Hardware hardware;
-board::ArcadeSound sound;
+principal::GameAudio sound;
 uint32_t scans = 0, failedScans = 0, maxGap = 0, rawChanges = 0;
 chessboard::Occupancy lastRaw = 0;
 std::uint32_t lastScan = 0, lastRetry = 0, lastGood = 0;
@@ -51,66 +50,11 @@ void acquire() {
       retryScan = true;
       game->app().restartSampling(); // No confirmation until fresh complete scans qualify.
     } else {
-      if (retryScan) sound.play(board::Cue::Correct, millis());
       retryScan = false;
       lastRetry = now;
       game->app().inputLost();
     }
   }
-}
-
-void updateSound(const principal::BoardApp& app, uint32_t now) {
-  using namespace chessboard;
-  using namespace principal::arcade;
-  using board::Cue;
-  static uint32_t moveAt = 0;
-  static unsigned beat = 4;
-  static auto previous = ConfirmationStatus::NoMove;
-  const auto issue = app.issue();
-  const auto& m = app.lastMove();
-  if (m.from == kInvalidSquare) { beat = 4; moveAt = 0; }
-  else if (moveAt != app.lastMoveAt()) {
-    moveAt = app.lastMoveAt();
-    beat = 0;
-    sound.play(Cue::Move, now);
-  }
-  if (issue != previous) {
-    if (issue == ConfirmationStatus::NoLegalMatch || issue == ConfirmationStatus::UnexpectedMove)
-      sound.play(Cue::Correct, now);
-    if (issue == ConfirmationStatus::VerifyCapture || issue == ConfirmationStatus::PromotionRequired ||
-        issue == ConfirmationStatus::UnexpectedPromotion || issue == ConfirmationStatus::Incomplete)
-      sound.play(Cue::Prompt, now);
-    previous = issue;
-  }
-  if (beat < 4 && app.readingAvailable() && app.sensorOccupancy() != app.game().position().occupancy()) beat = 4;
-  if (beat < 4) {
-    const auto age = now - moveAt;
-    const bool check = app.game().positionStatus().inCheck;
-    const bool promo = m.promotion != Promotion::None;
-    const auto piece = app.game().position().pieceAt(m.to);
-    const bool castle = (piece == Piece::WhiteKing || piece == Piece::BlackKing) &&
-                        std::abs(int(m.to)-int(m.from)) == 2;
-    if (beat == 0 && age >= (promo ? portalMs : castle ? rookMs : app.lastEnPassant() ? 500u : impactMs)) {
-      if (promo) sound.play(Cue::Promote, now);
-      else if (castle) sound.play(Cue::Castle, now);
-      else if (app.lastEnPassant()) sound.play(Cue::EnPassant, now);
-      else if (app.lastVictim() != Piece::Empty) sound.play(Cue::Capture, now);
-      ++beat;
-    }
-    if (beat == 1 && age >= promotionHitMs) {
-      if (promo && app.lastVictim() != Piece::Empty) sound.play(Cue::Capture, now);
-      ++beat;
-    }
-    if (beat == 2 && age >= replayMs(check)) {
-      if (check) sound.play(Cue::Check, now);
-      ++beat;
-    }
-    if (beat == 3 && age >= replayMs(check) + (check ? 920 : 0)) {
-      if (app.record().finished()) sound.play(Cue::Finish, now);
-      ++beat;
-    }
-  }
-  sound.update(now);
 }
 
 void respond(const std::string& line) {
@@ -126,9 +70,7 @@ void respond(const std::string& line) {
     const bool ready = principal::display::setFrequency(line == "oled 100" ? 100000 : 400000);
     reply = ready ? "OK oled\n" : "ERROR OledBus\n";
   } else {
-    const bool finished = game->app().record().finished();
     reply = game->command(line, millis());
-    if ((line == "finish" || line.compare(0, 7, "resign ") == 0) && !finished && game->app().record().finished()) sound.play(board::Cue::Finish, millis());
     if (line == "status") {
       using namespace principal::display;
       std::snprintf(info, sizeof(info), "OLED_HZ %u\nOLED 0x%02X %s\nOLED_TABULEIRO 0x%02X %s\n",
@@ -182,14 +124,14 @@ void setup() {
   Serial.setDebugOutput(false); // UART0 carries framed replies, including PGN bytes.
   Serial.onReceiveError([](hardwareSerial_error_t) { uartError.store(true); });
   enableLoopWDT();
-  Serial.println("BOOT firmware=principal protocol=3 mode=physical");
+  Serial.printf("BOOT firmware=principal protocol=%s mode=physical\n", principal::protocolVersion);
   const auto bootId = (std::uint64_t{esp_random()} << 32) | esp_random();
   static principal::SerialGame instance(false, bootId);
   game = &instance;
   hardware.setup();
   sound.begin();
   principal::display::begin();
-  Serial.println("READY protocol=3");
+  Serial.printf("READY protocol=%s\n", principal::protocolVersion);
 }
 
 void loop() {
@@ -197,7 +139,7 @@ void loop() {
   const bool scanned = now - lastScan >= board::SCAN_INTERVAL_MS;
   if (scanned) acquire();
   serviceConsole(scanned);
-  updateSound(game->app(), millis());
+  sound.update(game->app(), millis());
   hardware.indicate(game->app().indicators(millis()));
   principal::display::update(game->app(), millis());
   delay(1);

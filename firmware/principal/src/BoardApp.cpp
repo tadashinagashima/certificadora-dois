@@ -1,4 +1,5 @@
 #include "BoardApp.h"
+#include "PromotionText.h"
 #include <utility>
 
 namespace principal {
@@ -60,7 +61,7 @@ std::string BoardApp::suggestedCoordinates() const {
                    board::squareFile(suggestion_.to), board::squareRank(suggestion_.to)};
   if (suggestion_.promotion != Promotion::None) {
     text += '=';
-    text += " QRBN"[static_cast<unsigned>(suggestion_.promotion)];
+    text += promotionLabel(suggestion_.promotion).key;
   }
   return text;
 }
@@ -248,7 +249,7 @@ Indicators BoardApp::indicators(std::uint32_t now) const {
     out.green = !savePending();
     out.yellow = savePending();
   } else if (state == GameState::AwaitingPromotion || state == GameState::AwaitingCapture ||
-             incomplete() || issue_ == ConfirmationStatus::VerifyCapture || !settled(now)) out.yellow = true;
+             issue_ == ConfirmationStatus::Incomplete || issue_ == ConfirmationStatus::VerifyCapture || !settled(now)) out.yellow = true;
   else out.green = true;
   return out;
 }

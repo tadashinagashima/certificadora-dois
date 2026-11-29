@@ -1,6 +1,7 @@
 #include "Display.h"
 #include "ArcadeDisplay.h"
 #include <Wire.h>
+#include <U8x8lib.h>
 #include <cstring>
 #include <algorithm>
 

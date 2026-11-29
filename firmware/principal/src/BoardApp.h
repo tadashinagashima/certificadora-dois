@@ -38,7 +38,7 @@ class BoardApp {
   chessboard::Piece lastVictim() const { return lastVictim_; }
   const chessboard::Move& lastMove() const { return lastMove_; }
   bool lastEnPassant() const { return lastEnPassant_; }
-  bool incomplete() const { return issue_ == chessboard::ConfirmationStatus::Incomplete; }
+  bool lessonComplete() const { return lesson_ && record_.plyCount() == lesson_->count; }
   bool readingAvailable() const { return haveStable_; }
   chessboard::Occupancy sensorOccupancy() const { return filtered_; }
   Indicators indicators(std::uint32_t now) const;

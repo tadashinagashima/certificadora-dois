@@ -27,7 +27,8 @@ A montagem adota USB do computador, regulador da DevKit V1, matriz direta e oito
 | `GameRecord` | Registrar lances aceitos e produzir PGN consistente com os contextos recebidos. |
 | `BoardApp` | Filtrar sensores, atualizar sinais e coordenar Controle/Registro. |
 | `terminal.py` | Operar a partida, conferir o PGN recebido e publicá-lo no computador. |
-| `Display` | Exibir a prévia física, o lance confirmado e a animação da partida nos dois OLEDs opcionais pelo barramento dedicado Wire1. |
+| `ArcadeDisplay` / `Display` | Compor as duas imagens do jogo e enviar os buffers aos OLEDs em Wire1. |
+| `GameAudio` / `ArcadeSound` | Selecionar o efeito pelo estado e pelo instante da animação. O reprodutor PWM também atende ao diagnóstico. |
 | `SerialGame` | Console e comandos do simulador; não recebe entradas simuladas na aplicação física. |
 | `main.cpp` / simulador | Adaptar GPIO e Serial ou ocupações simuladas e stdin/stdout à mesma aplicação. |
 
@@ -52,7 +53,7 @@ O computador confirma a gravação somente depois de verificar e publicar o PGN.
 | RF05 | A validação cobre capturas, roque, en passant e promoção. |
 | RF06 | Apenas lances confirmados e legais atualizam a posição. |
 | RF07 | Os OLEDs mostram o gesto e as casas a corrigir. LEDs e motivos sonoros distinguem prontidão, conferência e erro. O terminal permite continuar com as telas indisponíveis. |
-| RF08 | O pouso qualificado na última fileira abre a escolha enquanto decorrem os 500 ms. A peça escolhida por Q/R/B/N ou pela THC permanece selecionada durante a troca no destino. O registro exige posição estável e legal. |
+| RF08 | O pouso qualificado na última fileira abre a escolha enquanto decorrem os 500 ms. A peça escolhida por D/T/B/C ou pela THC permanece selecionada durante a troca no destino. O registro exige posição estável e legal. |
 | RF09 | O terminal permite encerrar a partida ou registrar abandono. |
 | RF10 | Mate, afogamento e material insuficiente reconhecido pela THC encerram a partida. |
 | RF11 | O PGN contém os lances aceitos em SAN e o resultado correspondente. |

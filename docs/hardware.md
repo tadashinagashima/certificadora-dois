@@ -18,9 +18,8 @@ A1 usa identificadores **L1…L15 e R1…R15**, definidos neste projeto de cima 
 | --- | --- | --- | --- |
 | Wire · SDA / SCL do MCP | 21 / 22 | R5 / R2 | 100 kHz, pull-ups existentes a 3,3 V |
 | Wire1 · SDA / SCL dos OLEDs | 32 / 33 | L6 / L7 | 100 ou 400 kHz, pull-ups integrados nos módulos |
-| LEDs verde / amarelo / vermelho | 18 / 19 / 27 | R7 / R6 / L10 | Ativos HIGH, 100 Ω / 100 Ω / 1 kΩ |
-| Áudio | 25 | L8 | DAC1 → seguidor U2 → C6 → 330 Ω → headset → GND |
-| Disponíveis | 26 / 23 | L9 / R1 | DAC2 e antigo fio de áudio livres |
+| LEDs verde / amarelo / vermelho | 25 / 26 / 27 | L8 / L9 / L10 | Ativos HIGH, 100 Ω / 100 Ω / 1 kΩ |
+| Alto-falante de headset | 23 | R1 | PWM, 330 Ω em série, retorno a GND |
 | RESET MCP | 14 | L11 | Open-drain, pull-up externo de 10 kΩ |
 | Alimentação dos periféricos | — | R15 | Saída 3V3 da placa |
 | Terra | — | L14 / R14 | GND comum |
@@ -79,22 +78,15 @@ Cada GPIO alimenta o ânodo do LED pelo respectivo resistor. O cátodo vai ao GN
 
 As medidas da montagem dão luminosidades visualmente semelhantes nos três indicadores.
 
-#### Saída analógica para o headset
+#### Áudio no circuito montado
 
-LS1 tem resistência contínua medida de **32,6 Ω**. O ESP32 clássico oferece dois DACs de 8 bits. O DAC1 em GPIO25 mantém um nível de tensão entre amostras. Com referência ideal de 3,3 V, um código vale aproximadamente 12,9 mV e o repouso em 128 corresponde a cerca de 1,66 V. A ficha do chip e o guia do DAC não especificam uma impedância de saída máxima nem garantem excursão linear sobre 362,6 Ω. A corrente de saída especificada para GPIO digital pertence a outro modo de operação. [Ficha do ESP32](https://www.espressif.com/sites/default/files/documentation/esp32_datasheet_en.pdf) · [Guia do DAC no ESP-IDF 5.5.5](https://docs.espressif.com/projects/esp-idf/en/v5.5.5/esp32/api-reference/peripherals/dac.html)
+A ligação validada é **GPIO23/R1 → R10 de 330 Ω → LS1 de 32,6 Ω → GND**. Os resistores dos LEDs são 100 Ω no verde (GPIO25/L8), 100 Ω no amarelo (GPIO26/L9) e 1 kΩ no vermelho (GPIO27/L10). Os dois barramentos I²C conservam a pinagem. A versão de apresentação usa apenas estes componentes.
 
-Uma fonte ideal de 1,65 V de pico sobre R10 + LS1 forneceria **4,55 mA de pico**. Uma ligação direta com nível médio de 1,66 V também imporia cerca de 4,6 mA contínuos durante o repouso. A impedância interna do DAC e a impedância da bobina em corrente alternada alteram ambos os resultados. Um capacitor sozinho elimina a corrente contínua em regime, mas mantém a carga de áudio sobre o DAC.
+O ESP32 modula a largura dos pulsos em GPIO23 a 96 kHz nominais. Nas pausas, o duty é zero. Ao fim de um efeito, o firmware drena zeros, comuta o pino para a saída digital LOW e para o transmissor. Em caso de falha, a comutação para LOW precede a recuperação. Durante o efeito, o circuito de uma só saída apresenta componente contínua. A polarização acompanha o envelope de cada nota e se extingue com ela.
 
-O circuito adotado usa o **TLV9061DBV** como seguidor unitário em 3,3 V. O DAC alimenta a entrada CMOS e R24 de 100 kΩ para GND, que define o nível antes da inicialização. A carga resistiva do DAC fica em até 33 µA ideais. U2 fornece a corrente alternada. C5 de 100 nF desacopla a alimentação e C6 cerâmico de 22 µF X7R, tensão nominal de pelo menos 10 V, bloqueia a componente contínua. Com 22 µF efetivos e 362,6 Ω, o corte estimado é de 20 Hz. A capacitância efetiva varia com a polarização. O divisor R10/LS1 deixaria cerca de 9% da tensão alternada no headset pela aproximação resistiva. A TI especifica operação entre 1,8 e 5,5 V, estabilidade em ganho unitário e apresenta curvas de excursão sob carga. A excursão real, a distorção e o volume desta montagem exigem medição. [Ficha e pinagem do TLV9061](https://www.ti.com/lit/ds/symlink/tlv9061.pdf)
+Usando 3,3 V ideais e a resistência contínua da bobina, a corrente de pulso calculada é **9,1 mA**. Para duty médio `D` entre 0 e 1, o modelo resistivo dá corrente média de `9,1 × D` mA e RMS de `9,1 × √D` mA. As potências médias estimadas são `27,3 × D` mW no resistor e `2,70 × D` mW na bobina. Na sequência da demonstração, a maior média móvel de duty em 100 ms foi de 45,2%, equivalente a cerca de 12,4 mW e 1,22 mW, respectivamente. Esses valores são cálculos para a sequência reproduzida. A impedância em alta frequência, a saída real do GPIO e a resposta mecânica do headset afetam a corrente, a temperatura e o som.
 
-Uma entrada de linha **amplificada** de alta impedância também pode receber o DAC via capacitor, com polarização e terra compatíveis com a entrada. Para obter maior potência no mesmo headset, outra opção é um amplificador de fones especificado para 32 Ω e 3,3 V. A configuração de ganho e o retorno do transdutor dependem do componente. A montagem acima conserva R10 e a ligação de LS1 ao GND.
-
-#### Migração para o DAC1
-
-1. Com USB e outras fontes desconectados, identifique os headers pela vista frontal indicada acima. Remova do GPIO25/L8 o fio do resistor verde e leve-o a GPIO18/R7. Leve o resistor amarelo de GPIO26/L9 a GPIO19/R6. Mantenha vermelho em GPIO27/L10 e preserve o sentido e o resistor de cada LED. Solte o antigo fio do alto-falante de GPIO23/R1.
-2. Use **TLV9061 em SOT-23-5 DBV**, em adaptador se necessário. Ligue o pino 5 a 3V3, pino 2 a GND e C5 entre eles, junto ao CI. Conecte GPIO25/L8 ao pino 3 (+) e R24 desse nó a GND. Una pino 1 (saída) ao pino 4 (−). Ligue pino 1 → C6 → R10 de 330 Ω → LS1 → GND. L9 e R1 ficam livres. O encapsulamento SC70 tem outra pinagem. [Folha Periféricos do projeto KiCad](../hardware/eletronica/perifericos.kicad_sch)
-3. Confira continuidade com a placa desligada, o valor dos resistores e a ausência de curto entre 3V3 e GND. Para a primeira energização, deixe solta a extremidade de R10 que vai ao headset. Grave a aplicação pelo [guia de firmware](firmware.md#compilar-e-gravar-o-esp32). Com `metrics` indicando `dac=1`, verifique com instrumento de alta impedância que o DAC e a saída de U2 repousam próximos de meia alimentação. Desligue para conectar LS1 e repita a leitura. Após o transitório de partida, a tensão contínua sobre LS1 deve ficar próxima de zero.
-4. Com osciloscópio, use GND comum e compare os sinais de DAC1, saída de U2 e nó do headset durante o efeito de captura. Para obter a corrente, meça os dois lados de R10 em relação ao GND e divida a diferença por 330 Ω. Procure achatamento dos picos, oscilação do seguidor, ruído nos intervalos e queda de 3V3. Para estimar a impedância incremental do DAC, compare a mesma amplitude do motivo repetido com carga conhecida de alta impedância e depois com um segundo resistor conhecido em paralelo com R24, por exemplo 47 kΩ. Desligue para alterar a carga e mantenha o headset no seguidor. Registre valores das cargas, frequências, tensão sem/com carga e resolução do instrumento. Quedas menores que a incerteza só permitem estabelecer um limite. [Escuta e comparação da aquisição](firmware.md#ouvir-e-avaliar-os-efeitos)
+Sem filtro externo, a tensão no pino continua pulsada. A portadora e suas bandas laterais chegam à carga. O headset atenua parte da energia fora da faixa audível, com resposta dependente da montagem. O vídeo e os arquivos de escuta representam a banda de áudio. Para medir no protótipo, referencie ambas as pontas do osciloscópio ao GND da placa e meça cada lado de R10. A diferença dividida por 330 Ω fornece a corrente instantânea. Confira a largura dos pulsos durante o som e o nível LOW em repouso. [Ensaio de áudio, aquisição e telas](firmware.md#avaliação-no-protótipo)
 
 ## Mecânica e montagem
 

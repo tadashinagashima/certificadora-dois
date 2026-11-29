@@ -7,51 +7,39 @@ namespace board {
 
 enum class Cue { Move, Capture, Castle, EnPassant, Promote, Check, Mate, Lesson, Finish, Correct, Prompt, None };
 
-// Instrument scores use milliseconds, Hz and peak amplitude in DAC codes.
+// Score entries are onset and duration in milliseconds, pitch in Hz, and level.
 namespace chip {
 constexpr unsigned sampleRate = 24000;
-enum Instrument { Glass, Bass, Reed, Drum, Air, Pulse };
-struct Note {
-  unsigned short at, duration, from, to;
-  Instrument instrument;
-  unsigned char gain;
-};
+enum Instrument { Mallet, Flute, String, Bass };
+struct Note { unsigned short at, duration, hz; Instrument instrument; unsigned char gain; };
 struct Score { const Note* notes; unsigned count; };
 template<unsigned N> constexpr Score score(const Note (&notes)[N]) { return {notes, N}; }
 
 inline Score phrase(Cue cue) {
-  static constexpr Note move[] = {{0,57,690,860,Glass,31},{22,64,1175,1175,Reed,19}};
+  static constexpr Note move[] = {{0,84,523,Mallet,51},{26,72,784,Flute,23}};
   static constexpr Note capture[] = {
-    {0,66,1750,390,Air,46},{0,143,350,99,Drum,61},{12,100,659,165,Reed,33},
-    {88,95,196,196,Bass,43},{112,110,494,330,Glass,34}};
+    {0,112,196,Bass,55},{0,96,392,Mallet,56},{54,115,494,String,43},{96,150,659,Mallet,55}};
   static constexpr Note castle[] = {
-    {0,111,196,220,Bass,45},{0,65,580,480,Drum,34},{64,116,330,330,Pulse,32},
-    {118,83,650,520,Drum,33},{132,171,440,440,Glass,42},{156,133,294,294,Bass,36}};
+    {0,136,220,Bass,49},{0,102,440,String,42},{76,122,330,Mallet,48},
+    {148,156,494,String,48},{154,158,247,Bass,39}};
   static constexpr Note pass[] = {
-    {0,113,660,1670,Air,37},{5,90,494,784,Glass,37},{100,69,1320,370,Air,34},
-    {142,108,260,135,Drum,44},{166,113,659,659,Reed,33}};
+    {0,98,587,Flute,49},{53,112,784,Flute,42},{137,90,330,Mallet,44},{164,120,494,String,39}};
   static constexpr Note promote[] = {
-    {0,134,294,588,Bass,33},{0,132,370,740,Glass,29},{35,145,440,880,Glass,31},
-    {74,159,554,1109,Glass,33},{116,164,740,1480,Glass,32},{152,126,880,1760,Air,18},
-    {183,113,1175,1175,Reed,32},{197,98,1480,1480,Glass,32}};
+    {0,136,330,String,43},{0,107,494,Mallet,51},{48,126,622,Flute,42},
+    {91,137,740,Mallet,48},{143,140,988,Flute,44},{180,115,740,String,31}};
   static constexpr Note check[] = {
-    {0,202,233,246,Bass,42},{0,185,466,493,Reed,40},{15,180,494,523,Glass,31},
-    {237,156,311,294,Bass,45},{237,157,622,588,Reed,36},{252,138,880,831,Glass,29}};
+    {0,147,330,Bass,44},{0,145,659,Flute,46},{146,182,587,String,51},{156,166,392,Mallet,39}};
   static constexpr Note mate[] = {
-    {0,174,290,110,Drum,54},{0,228,147,147,Bass,45},{12,189,440,440,Reed,33},
-    {114,123,523,523,Glass,37},{205,160,659,659,Reed,39},{213,160,196,196,Bass,36},
-    {317,105,720,190,Air,31},{363,210,294,294,Bass,43},{364,224,587,587,Reed,33},
-    {410,224,740,740,Glass,38},{472,342,880,880,Glass,36},
-    {605,345,294,294,Bass,39},{625,348,1175,1175,Glass,39},{647,331,740,740,Reed,25}};
+    {0,190,196,Bass,44},{0,142,392,String,49},{94,142,494,Mallet,51},
+    {192,143,587,Flute,53},{266,142,392,Bass,38},{318,221,784,String,56},
+    {450,209,659,Flute,44},{545,324,262,Bass,42},{553,365,523,String,49},
+    {591,320,659,Mallet,40},{650,307,784,Flute,44}};
   static constexpr Note lesson[] = {
-    {0,101,587,587,Glass,39},{48,119,740,740,Glass,38},{104,184,880,880,Reed,36},
-    {109,185,294,294,Bass,35},{171,167,1175,1175,Glass,35}};
-  static constexpr Note finish[] = {{0,210,440,440,Reed,32},{31,200,659,659,Glass,31},
-    {153,262,294,294,Bass,39},{171,238,587,587,Glass,33}};
-  static constexpr Note correct[] = {{0,118,372,273,Reed,44},{7,95,390,185,Air,23},
-    {150,169,262,196,Bass,43},{150,124,330,233,Reed,31}};
-  static constexpr Note prompt[] = {{0,103,587,587,Glass,39},{111,149,784,784,Glass,37},
-    {119,118,392,392,Pulse,24}};
+    {0,121,523,Mallet,49},{80,122,659,Flute,46},{157,154,784,Mallet,51},
+    {234,200,440,Bass,34},{247,222,880,Flute,49},{291,171,659,String,31}};
+  static constexpr Note finish[] = {{0,171,494,Flute,40},{104,214,392,String,40},{151,231,196,Bass,36}};
+  static constexpr Note correct[] = {{0,112,440,String,44},{115,162,349,Mallet,47}};
+  static constexpr Note prompt[] = {{0,121,523,Mallet,38},{107,155,659,Flute,43}};
   switch (cue) {
     case Cue::Move: return score(move);
     case Cue::Capture: return score(capture);
@@ -97,87 +85,78 @@ class Synth {
   void play(Cue cue) {
     score_ = phrase(cue);
     at_ = next_ = count_ = 0;
-    tail_ = last_; fade_ = 24;
-    noise_ = 0x5a17d4b3;
+    tail_ = last_;
+    fade_ = tail_ ? 48 : 0;
   }
-  bool active() const { return next_ < score_.count || count_ != 0; }
 
+  bool active() const { return next_ < score_.count || count_ || fade_; }
+
+  // Unsigned duty. Each voice brings its own bias in and out with its envelope.
+  // Silence therefore requires no carrier and no DC through the headset.
   void render(uint8_t* out, size_t size) {
     for (size_t i = 0; i < size; ++i, ++at_) {
-      while (next_ < score_.count && at_ == score_.notes[next_].at * samplesPerMs)
+      while (next_ < score_.count && score_.notes[next_].at * samplesPerMs == at_)
         start(score_.notes[next_++]);
-      int mix = 0;
+      unsigned mix = fade_ ? tail_ * fade_-- / 48 : 0;
       for (unsigned n = 0; n < count_;) {
         mix += sample(voices_[n]);
         if (!voices_[n].left) voices_[n] = voices_[--count_];
         else ++n;
       }
-      if (fade_) mix += tail_ * int(fade_--) / 24;
-      last_ = mix < -127 ? -127 : mix > 127 ? 127 : mix;
-      out[i] = uint8_t(128 + last_);
+      last_ = mix > 255 ? 255 : mix;
+      out[i] = static_cast<uint8_t>(last_);
     }
   }
 
  private:
   static constexpr unsigned samplesPerMs = sampleRate / 1000;
   struct Voice {
-    uint32_t phase, step, age;
-    int32_t glide;
-    unsigned left, decay;
-    Instrument instrument;
-    int gain, filtered;
+    const Note* note;
+    uint32_t phase, step;
+    unsigned left, decay, attack;
   };
   Voice voices_[6]{};
   Score score_{};
-  unsigned count_ = 0, at_ = 0, next_ = 0, fade_ = 0;
-  uint32_t noise_ = 1;
-  int last_ = 0, tail_ = 0;
+  unsigned count_ = 0, at_ = 0, next_ = 0, fade_ = 0, last_ = 0, tail_ = 0;
 
-  static int32_t tuning(unsigned hz) { return int32_t((uint64_t(hz) << 24) / sampleRate); }
   void start(const Note& note) {
-    if (count_ == sizeof(voices_) / sizeof(voices_[0])) return;
     const unsigned duration = note.duration * samplesPerMs;
-    auto step = tuning(note.from);
-    voices_[count_++] = {0, uint32_t(step), 0, (tuning(note.to) - step) / int(duration),
-                         duration, (1u << 22) / duration, note.instrument, note.gain, 0};
+    if (count_ == sizeof(voices_) / sizeof(voices_[0])) return;
+    const auto step = static_cast<uint32_t>((uint64_t(note.hz) << 24) / sampleRate);
+    voices_[count_++] = {&note, 0, step, duration, (1u << 22) / duration, 0};
   }
-  int sample(Voice& v) {
-    // A two-millisecond attack and a decaying envelope prevent hard edges.
-    const int release = int((v.left * v.decay) >> 14);
-    int envelope = v.age < 48 ? int(v.age) * release / 48 : release;
+
+  static unsigned sample(Voice& v) {
+    const auto& note = *v.note;
     const auto p = v.phase;
-    int wave = sine(p);
-    switch (v.instrument) {
-      case Glass: { // Decaying FM sidebands over a stable fundamental.
-        const int mod = sine(p * 3) * release;
-        wave = sine(p + uint32_t(mod * 98));
-        envelope = envelope * release / 256;
+    const int fundamental = sine(p);
+    int wave = fundamental;
+    unsigned release = (v.left * v.decay) >> 14;
+    // Q12 attack steps yield about 5 ms for a mallet and 14 ms for a flute.
+    unsigned rise = 20;
+    switch (note.instrument) {
+      case Mallet:
+        wave = (8 * fundamental + 2 * sine(p * 2) + sine(p * 3)) / 11;
+        release = release * release / 256;
+        rise = 34;
         break;
-      }
+      case Flute:
+        wave = (12 * fundamental + sine(p * 2)) / 13;
+        release = release * (512 - release) / 256;
+        rise = 12;
+        break;
+      case String:
+        wave = (7 * fundamental + 2 * sine(p * 2) + sine(p * 3)) / 10;
+        break;
       case Bass:
-        wave = (3 * wave + sine(p * 2) + sine(p * 3) / 2) / 4;
+        wave = (5 * fundamental + 2 * sine(p * 2)) / 7;
         break;
-      case Reed: // Odd harmonics give the sustained voice a hollow edge.
-        wave = (4 * wave + 2 * sine(p * 3) + sine(p * 5)) / 6;
-        break;
-      case Pulse: // A narrow-duty pulse with the top partials rolled off.
-        wave = (4 * wave + 3 * sine(2 * p) + sine(3 * p) - sine(5 * p)) / 7;
-        break;
-      case Drum:
-        wave = sine(p + uint32_t(sine(p * 2) * release * 104));
-        envelope = envelope * release / 256;
-        break;
-      case Air: {
-        noise_ ^= noise_ << 13; noise_ ^= noise_ >> 17; noise_ ^= noise_ << 5;
-        const int white = int(noise_ >> 24) - 128;
-        v.filtered += (white - v.filtered) / 4;
-        wave = (white - v.filtered + sine(p) / 2) * 3 / 4;
-        break;
-      }
     }
-    ++v.age; --v.left;
-    v.phase += v.step; v.step += v.glide;
-    return wave * envelope * v.gain / 32768;
+    unsigned envelope = release * v.attack / 4096;
+    v.attack = v.attack + rise < 4096 ? v.attack + rise : 4096;
+    v.phase += v.step;
+    --v.left;
+    return unsigned(128 + wave) * envelope * note.gain / 32768;
   }
 };
 } // namespace chip

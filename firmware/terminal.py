@@ -64,7 +64,7 @@ HINTS = {
     "ERROR Command": "Comando desconhecido. Digite ajuda para ver as opções.",
     "ERROR ActiveGame": "Use finish para salvar esta partida antes de abrir outra mesa.",
     "ERROR Tutorial": "Escolha tutorial roque, tutorial promocao ou tutorial en-passant.",
-    "ERROR Audio": "DAC indisponível. Consulte metrics.",
+    "ERROR Audio": "Áudio indisponível. Consulte metrics e use som para tentar novamente.",
     "ERROR OledBus": "Falha ao iniciar Wire1. Consulte tecnico para verificar as telas.",
     "ERROR Promotion": "Leve o peão à última fileira e pressione D, T, B ou C.",
     "ERROR PlayerName": "Use até 24 letras, números, espaços, pontos, apóstrofos ou hífens.",

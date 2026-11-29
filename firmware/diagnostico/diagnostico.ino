@@ -87,8 +87,9 @@ void toggleMeasurementColumn() {
 }
 
 void audition() {
-  if (sound.ready()) Serial.printf("Som: %s\n", sound.audition());
-  else Serial.println("DAC indisponivel.");
+  const char* cue = sound.audition();
+  Serial.printf("Som solicitado: %s; pronto=%u falhas=%u recuperacoes=%u erro=%d\n",
+                cue ? cue : "-", unsigned(sound.ready()), sound.faults(), sound.recoveries(), sound.lastError());
 }
 
 void printHelp() {

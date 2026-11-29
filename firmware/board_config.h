@@ -15,10 +15,10 @@ constexpr uint32_t OLED_HZ = 100000;
 constexpr uint8_t OLED_RIGHT_ADDRESS = 0x3C;
 constexpr uint8_t OLED_LEFT_ADDRESS = 0x3D;
 constexpr uint32_t I2C_HZ = 100000;
-constexpr uint8_t LED_GREEN = 18;
-constexpr uint8_t LED_YELLOW = 19;
+constexpr uint8_t LED_GREEN = 25;
+constexpr uint8_t LED_YELLOW = 26;
 constexpr uint8_t LED_RED = 27;
-constexpr uint8_t SPEAKER_PIN = 25;
+constexpr uint8_t SPEAKER_PIN = 23;
 
 // Direct MCP row inputs with external 47k pull-ups to the DevKit 3V3 rail.
 // Initial delay; verify row levels and settling on the assembled matrix.

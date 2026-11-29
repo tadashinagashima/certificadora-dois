@@ -64,17 +64,18 @@ void acquire() {
 }
 
 void respond(const std::string& line) {
-  char info[256];
+  char info[384];
   if (line == "metrics") {
-    std::snprintf(info, sizeof(info), "METRICS heap_bytes=%u heap_min_bytes=%u stack_free_bytes=%u scans=%u raw_changes=%u failed_scans=%u max_gap_ms=%u window_gap_ms=%u oled_frames=%u dac=%u render_max_us=%u\n",
+    std::snprintf(info, sizeof(info), "METRICS heap_bytes=%u heap_min_bytes=%u stack_free_bytes=%u scans=%u raw_changes=%u failed_scans=%u max_gap_ms=%u window_gap_ms=%u oled_frames=%u audio=%u audio_faults=%u audio_recoveries=%u audio_error=%d render_max_us=%u\n",
         unsigned(ESP.getFreeHeap()), unsigned(ESP.getMinFreeHeap()),
         unsigned(uxTaskGetStackHighWaterMark(nullptr)), unsigned(scans), unsigned(rawChanges),
         unsigned(failedScans), unsigned(maxGap), unsigned(windowGap), unsigned(principal::display::completedFrames()),
-        unsigned(sound.ready()), sound.maxRenderUs());
+        unsigned(sound.ready()), sound.faults(), sound.recoveries(), sound.lastError(), sound.maxRenderUs());
     windowGap = 0;
     reply = info;
   } else if (line == "som") {
-    reply = sound.ready() ? std::string("SOM ") + sound.audition() + "\n" : "ERROR Audio\n";
+    const char* cue = sound.audition();
+    reply = cue ? std::string("SOM ") + cue + "\n" : "ERROR Audio\n";
   } else if (line == "oled 100" || line == "oled 400") {
     const bool ready = principal::display::setFrequency(line == "oled 100" ? 100000 : 400000);
     reply = ready ? "OK oled\n" : "ERROR OledBus\n";

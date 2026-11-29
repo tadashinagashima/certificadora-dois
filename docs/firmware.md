@@ -58,7 +58,7 @@ Monte a posição desenhada com A1 embaixo à esquerda. R, D, T, B, C e P repres
 | `new` | Abre outra partida. Se a atual tiver lances, encerre-a e aguarde a gravação do PGN. |
 | `finish` / `resign white` / `resign black` | Encerra com `*` ou registra abandono e oferece o PGN ao computador. |
 | `pasta CAMINHO` / `save` | Corrige o destino local e repete a gravação pendente. O arquivo pendente deve ser salvo antes de trocar de sessão. |
-| `oled 100` / `oled 400` | Na placa, seleciona a frequência de Wire1 em kHz. O boot começa em 100 kHz. |
+| `oled 100` / `oled 400` | Na placa, seleciona a frequência de Wire1 em kHz. Os OLEDs iniciam a 400 kHz. `oled 100` seleciona 100 kHz até outra seleção ou reinicialização. |
 | `metrics` | Na placa, consulta memória, varreduras e falhas, mudanças brutas, maiores intervalos entre leituras completas, pares de buffers enviados, estado do áudio, falhas, recuperações, último erro e maior tempo de leitura e codificação de um bloco. |
 | `som` | Na aplicação física, solicita o próximo efeito e imprime o nome. Se o áudio estiver indisponível, permite uma nova tentativa. |
 | `?` / `sair` | Mostra a ajuda ou fecha a conexão. |
@@ -96,7 +96,7 @@ New-Item -ItemType Directory -Path $pasta | Out-Null
 & $python firmware/terminal.py --port COM9 --destino $pasta
 ```
 
-Use `oled 400`, `tecnico` e `metrics` antes dos gestos. Anote o número da etapa e o último SAN. Filme as peças, as telas e a tecla se quiser medir a ordem dos acontecimentos. Uma consulta do terminal pode perder um estado que dure menos que o intervalo entre consultas. Para preservar um retrato, saia com `sair`, mantenha o USB alimentado e rode o bloco abaixo. Altere o nome a cada coleta. Reabra o terminal com a mesma pasta para continuar.
+Consulte `tecnico` e `metrics` antes dos gestos. O valor padrão de `OLED_HZ` é 400000. Anote o número da etapa e o último SAN. Filme as peças, as telas e a tecla se quiser medir a ordem dos acontecimentos. Uma consulta do terminal pode perder um estado que dure menos que o intervalo entre consultas. Para preservar um retrato, saia com `sair`, mantenha o USB alimentado e rode o bloco abaixo. Altere o nome a cada coleta. Reabra o terminal com a mesma pasta para continuar.
 
 ```powershell
 @('tecnico','metrics','pgn','sair') | & $python firmware/terminal.py --port COM9 --destino $pasta |
@@ -124,7 +124,7 @@ Ouça a bolha isolada e depois procure o mesmo som na captura. O lance comum é 
 
 No vídeo de 16,12 s, a cena de captura começa em 0,80 s, a promoção com captura e xeque em 5,60 s, o mate em 7,80 s e a conclusão da lição em 11,32 s. Os dois buffers de imagem vêm do renderizador do firmware em partidas simuladas. O áudio é reconstruído dos bits HIGH do codificador PWM e passa por um filtro de 30 Hz para retirar a componente contínua na escuta no computador. O volume e o timbre no headset dependem da montagem. [Vídeo dos dois OLEDs](preview/sons-do-tabuleiro.mp4)
 
-**Reprodução.** Aplicação e diagnóstico compartilham um banco de 11 gravações mono a 24 kHz. Cada byte já contém a largura de pulso preparada para o circuito. O banco ocupa 87.300 bytes em flash. Filtragem, ajuste da polarização e envelopes são aplicados ao preparar as amostras. O primeiro e o último valor de cada gravação são zero. O clique dura 35 ms, a bolha 131 ms e o sino do mate 839 ms.
+**Reprodução.** Aplicação e diagnóstico compartilham um banco de 11 gravações mono a 24 kHz. Cada byte já contém a largura de pulso preparada para o circuito. O banco ocupa 87.300 bytes em flash. A preparação das amostras dá mais presença às frequências médias e reduz a diferença entre os picos e o corpo do som. O xeque foi levado para um registro mais agudo. A polarização acompanha o envelope até o retorno a zero. O ESP32 lê os valores prontos da flash. O primeiro e o último valor de cada gravação são zero. O clique dura 35 ms, a bolha 131 ms e o sino do mate 839 ms.
 
 O I²S serializa quatro períodos PWM de 64 bits por amostra (portadora nominal de 96 kHz). A soma dos tempos HIGH corresponde ao valor do byte, entre 0 e 255 em 256 tempos de bit. Só DOUT chega ao GPIO25, configurado como saída digital. Os clocks ficam internos. [I²S no ESP-IDF 5.5.5](https://docs.espressif.com/projects/esp-idf/en/v5.5.5/esp32/api-reference/peripherals/i2s.html)
 
@@ -136,8 +136,10 @@ A tarefa do núcleo 0 lê e codifica 48 amostras por bloco (2 ms). Três buffers
 
 #### Avaliação no protótipo
 
-1. Use a montagem existente, com a mesa vazia. Confira GPIO18/19/27 nos LEDs e GPIO25 → 330 Ω → headset → GND. Grave a aplicação e abra o [terminal em COM9](#compilar-e-gravar-o-esp32). Em `tecnico`, confirme os dois OLEDs online. Em `metrics`, confira `audio=1`. [Circuito e estimativa de corrente](hardware.md#áudio-no-circuito-montado)
-2. Feche o terminal com `sair`. Na raiz do projeto, o bloco abaixo abre uma conexão e percorre os onze efeitos uma vez por velocidade. Em cada velocidade, compara 11 s de repouso com 11 s de som. Ouça à distância de jogo, em especial a captura, o mate e a lição. Ao fim, a coleta pede a lição 150 ms após o início do mate. Ouça a substituição e o retorno ao silêncio. Observe estalos, ruído nas pausas, cintilação e aquecimento. Opcionalmente use osciloscópio em GPIO25 para verificar portadora, duty variável e LOW após o efeito.
+Para avaliar a nova edição das amostras, bastam os passos 1 e 2. A escuta com `som` funciona com as peças na posição em que estiverem. Use a mesa vazia para reproduzir as condições das coletas de métricas.
+
+1. Use a montagem existente com GPIO18/19/27 nos LEDs e GPIO25 → 330 Ω → headset → GND. Grave a aplicação e abra o [terminal em COM9](#compilar-e-gravar-o-esp32). Em `tecnico`, confirme os dois OLEDs online e `OLED_HZ 400000` logo após a inicialização. Em `metrics`, confira `audio=1`. [Circuito e estimativa de corrente](hardware.md#áudio-no-circuito-montado)
+2. Para conferir o volume à distância de jogo, use `som` onze vezes, deixando cada efeito terminar. Escute especialmente promoção, conferência e xeque. Para coletar métricas ou comparar a substituição, feche o terminal com `sair` e execute o bloco abaixo na raiz. Ele toca primeiro o sino inteiro e a lição separadamente. Na última passagem, solicita a lição cerca de 400 ms depois do início do sino de 839 ms. Ouça se o sino dá lugar à fanfarra e se há silêncio ao final. A coleta usa 400 kHz. Para também comparar a velocidade de contingência, troque `(400,)` por `(100, 400)`.
 3. Compare, por janela, as diferenças de `failed_scans`, `raw_changes`, `scans` e `oled_frames`. A mesa parada deve conservar a ocupação. `window_gap_ms` é o maior intervalo entre leituras desde o último `metrics`; a tolerância existente do jogo é 100 ms. `render_max_us` guarda o maior tempo de leitura e codificação desde o boot, para comparar com os 2.000 µs do bloco. Se houver falha, anote o efeito, a velocidade e os contadores, envie `som` e confira a disponibilidade novamente. Guarde o arquivo produzido pelo bloco. Observe se `audio_faults` se mantém constante. Se já houver apenas um OLED disponível, confira em `tecnico` qual deles responde. O painel presente deve continuar atualizando enquanto `oled_frames` permanece fixo. A verificação específica de painel único também está na suíte automatizada.
 4. Com o terminal aberto novamente, use `tutorial promocao`. Monte rei branco E1, peão branco A7 e rei preto H8. Tenha uma torre branca à mão. Observe vermelho durante a montagem e verde ao ficar pronta. Mova A7–A8. Enquanto a escolha estiver aberta, use `3` e `/tecnico` com Enter. Confira zero lances. Erga o peão, pressione `t` com A8 vazia e pouse a torre. Assim a tecla antecede a confirmação sem depender da velocidade da mão. Confira a orientação amarela, o portal, o xeque, a conclusão da lição e `last=a8=R+` em `tecnico`. A lição deve terminar sem Enter e sem arquivo PGN. O PGN do ensaio anterior já registrou `axb2` e `bxa1=Q`. Para conferir especificamente a orientação da máquina após o pouso errado B2–B3, use a montagem de 32 peças do roteiro anterior e corrija para A1. Guarde o PGN e, se possível, um vídeo curto do gesto, dos OLEDs e do som. [Ensaios de confirmação e promoção](#validação-física-da-confirmação)
 
@@ -157,7 +159,7 @@ with connection(SimpleNamespace(sim=None, port="COM9")) as (writer, reader):
             raise RuntimeError(reply)
         return reply
     try:
-        for khz in (100, 400):
+        for khz in (400,):
             send(f"oled {khz}")
             sleep(2)
             for command in ("hello", "som"):
@@ -172,7 +174,7 @@ with connection(SimpleNamespace(sim=None, port="COM9")) as (writer, reader):
                 send("status")
         for _ in range(11):
             if "SOM xeque-mate" in send("som"):
-                sleep(0.15)
+                sleep(0.40)
                 assert "SOM licao concluida" in send("som")
                 sleep(1)
                 send("metrics")
@@ -181,7 +183,7 @@ with connection(SimpleNamespace(sim=None, port="COM9")) as (writer, reader):
         else:
             raise RuntimeError("Efeito de mate ausente")
     finally:
-        send("oled 100")
+        send("oled 400")
 '@ | & $python -X utf8 - | Tee-Object -FilePath $saida
 ```
 

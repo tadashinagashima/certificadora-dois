@@ -25,8 +25,10 @@ int main() {
   };
   auto cmd = [&](const char* c) { return sim.command(c, 0); };
   display::begin();
-  CHECK(Wire1.hz == 100000 && Wire1.sda == 32 && Wire1.scl == 33 &&
+  CHECK(board::I2C_HZ == 100000 && display::busFrequency() == 400000);
+  CHECK(Wire1.hz == 400000 && Wire1.sda == 32 && Wire1.scl == 33 &&
         Wire1.timeout == 12);
+  CHECK(display::setFrequency(100000) && Wire1.hz == 100000);
   run(500);
   CHECK(!display::rightOnline() && !display::leftOnline() && Wire1.count == 2);
   Wire1.ack = Wire1.boardAck = true;

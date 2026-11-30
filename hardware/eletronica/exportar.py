@@ -56,7 +56,7 @@ for index, (gpio, value, color) in enumerate([
     assert components[resistor] == value and components[led] == color
     assert {pins[resistor, '1'], pins[resistor, '2']} == {gpio, pins[led, '2']}
     expected(led, 1, 'GND')
-assert components['R10'] == '330' and components['LS1'] == 'Headset 32,6 Ω'
+assert components['R10'] == '220' and components['LS1'] == 'Headset 32,6 Ω'
 assert {pins['R10','1'], pins['R10','2']} == {'SPEAKER_PWM', pins['LS1','1']}
 assert len(nets[pins['LS1','1']]) == 2
 expected('LS1', 2, 'GND')

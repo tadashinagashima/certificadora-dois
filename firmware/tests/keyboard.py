@@ -51,3 +51,12 @@ with terminal.connection(args) as (writer, reader):
     assert [s for s in sent if s.upper() in terminal.PROMOTION_NAMES] == ["t"]
     assert "confirm" not in sent
     assert "last=a8=R+" in " ".join(send("status"))
+    sequence = iter("44sair\r")
+    with (
+        patch.object(terminal, "console_keys", keys),
+        patch.object(terminal, "request", trace),
+        patch.object(sys.stdin, "isatty", return_value=True),
+        redirect_stdout(screen),
+    ):
+        assert terminal.interact(writer, reader, args) == 0
+    assert sum(cmd.startswith("date ") and cmd.endswith(" 4") for cmd in sent) == 2 and "MODE local" in send("status")

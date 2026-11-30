@@ -110,7 +110,7 @@ InterpretationResult interpretMove(const AttemptSnapshot& attempt,
     const Occupancy witnessed = targets & landed;
     const Occupancy plausible = targets & (landed | briefLandings);
     if (!witnessed || (plausible & (plausible - 1)))
-      return {InterpretationStatus::Ambiguous, {}, targets, legal.moves[0].promotion != Promotion::None};
+      return {InterpretationStatus::Ambiguous, {}, targets, legal.moves[0].promotion != Promotion::None, plausible != 0};
     targets = witnessed;
   }
 

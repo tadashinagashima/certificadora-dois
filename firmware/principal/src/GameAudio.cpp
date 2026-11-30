@@ -8,9 +8,14 @@ board::Cue GameAudio::update(const BoardApp& app, std::uint32_t now) {
   using namespace chessboard;
   using namespace arcade;
   using board::Cue;
-  const auto issue = app.issue();
-  const bool newIssue = issue != previous_;
-  previous_ = issue;
+  const auto state = app.game().state();
+  const bool entered = state != previousState_;
+  previousState_ = state;
+  const bool rejected = app.rejections() && app.rejections() != previousRejections_;
+  previousRejections_ = app.rejections();
+  const bool unreliable = app.issue() == ConfirmationStatus::UnreliableInput;
+  const bool lostInput = unreliable && !unreliable_;
+  unreliable_ = unreliable;
   const bool finished = app.record().finished();
   const bool justFinished = finished && !finished_;
   finished_ = finished;
@@ -19,13 +24,10 @@ board::Cue GameAudio::update(const BoardApp& app, std::uint32_t now) {
     durationMs_ = 0;
     beat_ = Beat::Done;
     if (justFinished) return Cue::Finish;
-    if (newIssue) {
-      if (app.needsCorrection() || issue == ConfirmationStatus::UnreliableInput)
-        return Cue::Correct;
-      if (issue == ConfirmationStatus::VerifyCapture || issue == ConfirmationStatus::PromotionRequired ||
-          issue == ConfirmationStatus::UnexpectedPromotion || issue == ConfirmationStatus::Incomplete)
-        return Cue::Prompt;
-    }
+    if (rejected || lostInput) return Cue::Correct;
+    if (entered && (state == GameState::AwaitingCapture ||
+                    (state == GameState::AwaitingPromotion && app.game().selectedPromotion() == Promotion::None)))
+      return Cue::Prompt;
     return Cue::None;
   }
 

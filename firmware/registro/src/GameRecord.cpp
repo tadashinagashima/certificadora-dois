@@ -26,14 +26,18 @@ bool validDatePart(const std::string& date, std::size_t offset, std::size_t leng
   return value >= 1 && value <= maximum;
 }
 
+bool dateFieldsValid(const std::string& date) {
+  return date.size() == 10 && date[4] == '.' && date[7] == '.' &&
+         validDatePart(date, 0, 4, 9999) && validDatePart(date, 5, 2, 12) &&
+         validDatePart(date, 8, 2, 31);
+}
+
 bool validMetadata(const GameMetadata& metadata) {
   const auto& date = metadata.date;
   return validValue(metadata.event, 5) && validValue(metadata.site, 4) &&
          validValue(metadata.round, 5) && validValue(metadata.white, 5) &&
-         validValue(metadata.black, 5) && date.size() == 10 &&
-         date[4] == '.' && date[7] == '.' &&
-         validDatePart(date, 0, 4, 9999) && validDatePart(date, 5, 2, 12) &&
-         validDatePart(date, 8, 2, 31);
+         validValue(metadata.black, 5) &&
+         (date.find('?') == std::string::npos ? validStartDate(date) : dateFieldsValid(date));
 }
 
 void normalize(std::string& value) {
@@ -96,6 +100,20 @@ void appendToken(std::string& output, const std::string& token, std::size_t& lin
 
 }  // namespace
 
+bool validStartDate(const std::string& date) {
+  if (!dateFieldsValid(date) || date.find('?') != std::string::npos) return false;
+  const int year = std::stoi(date.substr(0, 4)), month = std::stoi(date.substr(5, 2));
+  const bool leap = year % 4 == 0 && (year % 100 != 0 || year % 400 == 0);
+  const int days[] = {31, leap ? 29 : 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31};
+  return std::stoi(date.substr(8)) <= days[month - 1];
+}
+
+bool GameRecord::setStartDate(const std::string& date) {
+  if (!started() || !needsStartDate() || !validStartDate(date)) return false;
+  metadata_.date = date;
+  return true;
+}
+
 RecordStatus GameRecord::begin(const ChessAdapter& initial, const GameMetadata& metadata) {
   GameMetadata normalized = metadata;
   normalize(normalized.event);
@@ -108,6 +126,7 @@ RecordStatus GameRecord::begin(const ChessAdapter& initial, const GameMetadata& 
 
   const std::string fen = initial.fen();
   metadata_ = normalized;
+  computerOpponent_ = humanPlayedBlack_ = computerPlayedBlack_ = false;
   initialFen_ = fen;
   expectedFen_ = fen;
   movetext_.clear();
@@ -146,6 +165,10 @@ RecordStatus GameRecord::record(const ChessAdapter& before,
   addition += san;
   if (addition.size() > kMovetextCapacity - movetext_.size()) return RecordStatus::CapacityExceeded;
 
+  if (before.sideToMove() == Color::Black) {
+    if (computerOpponent_) computerPlayedBlack_ = true;
+    else humanPlayedBlack_ = true;
+  }
   movetext_ += addition;
   lastSan_ = san;
   expectedFen_ = afterFen;
@@ -178,12 +201,17 @@ bool GameRecord::setPlayerName(Color side, const std::string& name) {
 std::string GameRecord::pgn() const {
   if (!started()) return {};
   std::string output;
-  appendTag(output, "Event", metadata_.event);
+  // Until Black plays, show the selected opponent. Afterwards use actual participation.
+  const bool machine = computerPlayedBlack_ || (!humanPlayedBlack_ && computerOpponent_);
+  const bool mixed = computerPlayedBlack_ && humanPlayedBlack_;
+  const char* computer = "Máquina (THC)";
+  const std::string humanBlack = metadata_.black == "?" ? "Jogador 2" : metadata_.black;
+  appendTag(output, "Event", mixed ? "Partida mista" : machine ? "Partida contra a máquina" : metadata_.event);
   appendTag(output, "Site", metadata_.site);
   appendTag(output, "Date", metadata_.date);
   appendTag(output, "Round", metadata_.round);
-  appendTag(output, "White", metadata_.white);
-  appendTag(output, "Black", metadata_.black);
+  appendTag(output, "White", metadata_.white == "?" ? "Jogador 1" : metadata_.white);
+  appendTag(output, "Black", mixed ? humanBlack + ":" + computer : machine ? computer : humanBlack);
   appendTag(output, "Result", resultMarker(ending_.result));
   if (customStart_) {
     appendTag(output, "FEN", initialFen_);

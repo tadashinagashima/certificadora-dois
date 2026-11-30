@@ -2,6 +2,7 @@
 
 import builtins
 import contextlib
+from datetime import datetime
 import io
 from pathlib import Path
 import subprocess
@@ -66,6 +67,10 @@ with tempfile.TemporaryDirectory() as tmp:
     )
     files = list(target.glob("*.pgn"))
     assert len(files) == 2 and files[0].read_bytes() == files[1].read_bytes()
+    data = files[0].read_text(encoding="utf8")
+    assert '[Site "UTFPR-CP"]' in data and '[Round "?"]' in data
+    assert '[White "Jogador 1"]' in data and '[Black "Jogador 2"]' in data
+    assert '[Event "Partida local"]' in data and '[Result "0-1"]' in data
     assert files[0].read_bytes().endswith(b"1. f3 e5 2. g4 Qh4# 0-1\n\n")
     assert blocked.read_bytes() == b"preservado" and not list(target.glob("*.tmp"))
     print("Mate, falha de escrita, nova pasta, retry e duas partidas identicas: OK")
@@ -102,9 +107,85 @@ with tempfile.TemporaryDirectory() as tmp:
         assert send("save") == ["OK saved"]
     print("ACK incorreto, reconexao, idempotencia e arquivo preexistente: OK")
 
+    with terminal.connection(args) as (writer, reader):
+        def command(line):
+            return terminal.request(writer, reader, line)
+
+        def header():
+            return dict(line[1:-2].split(' "', 1) for line in command("pgn") if line.startswith("["))
+
+        def terminal_session(commands, connected_at):
+            with (
+                patch.object(builtins, "input", side_effect=commands + ["sair"]),
+                patch.object(terminal.time, "time", return_value=connected_at.timestamp()),
+                contextlib.redirect_stdout(io.StringIO()),
+            ):
+                assert terminal.interact(writer, reader, args) == 0
+
+        # First connection one minute after midnight to a two-minute-old game.
+        command("wait 60000")
+        command("wait 60000")
+        terminal_session([], datetime(2028, 3, 1, 0, 1))
+        assert header()["Date"] == "2028.02.29"
+        terminal_session([], datetime(2028, 3, 8))
+        assert header()["Date"] == "2028.02.29"
+        for invalid in ("2026.02.29", "2028.04.31", "0000.01.01", "2028.00.31", "????.??.??"):
+            assert command("date " + invalid + " new") == ["ERROR Date"]
+        assert header()["Date"] == "2028.02.29"
+
+        command("white_name Ana")
+        command("black_name Bia")
+        command("sync")
+        for cmd in ("lift e2", "place e4", "confirm", "lift e7", "place e5", "confirm"):
+            command(cmd)
+        command("4")
+        assert header()["Event"] == "Partida local" and header()["Black"] == "Bia"
+        for cmd in ("lift g1", "place f3", "confirm"):
+            command(cmd)
+        source, target_sq = next(line[4:].split(">") for line in command("status") if line.startswith("CPU "))
+        for cmd in ("lift " + source, "place " + target_sq, "wait 550"):
+            command(cmd)
+        tags = header()
+        assert tags["Event"] == "Partida mista" and tags["White"] == "Ana"
+        assert tags["Black"] == "Bia:Máquina (THC)" and tags["Date"] == "2028.02.29"
+        offer = command("resign white")[-1]
+        frozen = command("pgn")
+        assert header()["Result"] == "0-1"
+        command("4")
+        assert command("black_name Outra") == ["ERROR GameFinished"]
+        assert command("date 2028.03.08") == ["ERROR Date"] and command("pgn") == frozen
+        assert terminal.save_pending(command, offer, target)
+        assert (target / ("partida-" + offer.split()[1] + ".pgn")).read_bytes() == (
+            "\n".join(frozen[1:-1]) + "\n"
+        ).encode("utf8")
+
+        command("date 2028.03.02 new")
+        command("4")
+        assert header()["Event"] == "Partida contra a máquina" and header()["Black"] == "Máquina (THC)"
+        command("black_name Bia")
+        for cmd in ("sync", "lift e2", "place e4", "confirm"):
+            command(cmd)
+        source, target_sq = next(line[4:].split(">") for line in command("status") if line.startswith("CPU "))
+        for cmd in ("lift " + source, "place " + target_sq, "wait 550", "4"):
+            command(cmd)
+        assert header()["Black"] == "Máquina (THC)" and header()["Event"] == "Partida contra a máquina"
+        assert terminal.save_pending(command, command("finish")[-1], target)
+
+        terminal_session(["tutorial promocao"], datetime(2028, 3, 2))
+        assert header()["Event"] == "Tutorial - PROMOCAO" and header()["Date"] == "2028.03.02"
+        command("date 2028.03.03 tutorial restart")
+        assert header()["Date"] == "2028.03.03"
+        command("date 2028.03.04 4")  # Leaving a tutorial opens a new match.
+        assert header()["Date"] == "2028.03.04" and header()["Black"] == "Máquina (THC)"
+        command("date 2028.03.05 4")
+        assert header()["Date"] == "2028.03.04" and header()["Black"] == "Jogador 2"
+        assert command("date 2028.03.06 new stalemate")[-1].startswith("SAVE_PENDING ")
+        assert header()["Date"] == "2028.03.06" and header()["Result"] == "1/2-1/2"
+    print("Cabeçalhos, participantes reais, virada de dia, reconexão e CRC: OK")
+
     def bad_frame(cmd_writer, cmd_reader, cmd):
         if cmd == "hello":
-            return ["PROTOCOL 4"]
+            return ["PROTOCOL 6"]
         if cmd == "status":
             return [" ".join(msg)]
         if cmd.startswith("pgn "):

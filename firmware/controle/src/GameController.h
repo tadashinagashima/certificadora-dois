@@ -34,7 +34,7 @@ class GameController {
   void resumeObservation(Occupancy occupancy);
   Occupancy captureTargets() const { return captureTargets_; }
   void clearAttempt();
-  ConfirmationResult review(const Move* expected, bool requested, bool machinePromotion = false);
+  ConfirmationResult review(const Move* expected, bool requested, bool machineTurn = false);
   ConfirmationResult accept(const Move& candidate);
   bool selectPromotion(Promotion selection);
   bool resign(Color player);

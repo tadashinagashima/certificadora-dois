@@ -45,7 +45,9 @@ with terminal.connection(SimpleNamespace(sim=Path(sys.argv[1]), port=None)) as (
     act("place e2")
     state(0)
     assert " frames=0 " in cmd("status")[0]
-    act("mode cpu")
+    for retired in ("mode cpu", "mode local", "maquina", "local", "5"):
+        assert cmd(retired) == ["ERROR Command"]
+    assert cmd("4") == ["OK mode cpu"]
     move("e2", "e4")
     state(0)
     confirm()
@@ -57,10 +59,29 @@ with terminal.connection(SimpleNamespace(sim=Path(sys.argv[1]), port=None)) as (
     state(1)
     assert cmd("confirm")[0] in ("CONFIRM NoLegalMatch", "CONFIRM UnexpectedMove")
     state(1)
-    move(wrong, dst)
+    act("lift " + wrong)
+    cmd("place " + dst)
+    cmd("wait 400")
+    state(1)
+    cmd("wait 125")
+    state(2)
+    assert cmd("4") == ["OK mode local"]
+    state(2)
+    assert "MODE local" in cmd("status")
+    start()
+    move("e2", "e4")
+    confirm()
+    assert cmd("4") == ["OK mode cpu"]
+    src, dst = next(x[4:] for x in cmd("status") if x.startswith("CPU ")).split(">")
+    act("lift " + src)
+    state(1)
+    act("place " + src)
+    state(1)
+    assert cmd("4") == ["OK mode local"]
+    move(src, dst)
+    state(1)
     confirm()
     state(2)
-    act("mode local")
 
     # Cross a legal intermediate square, then overlap two destination reeds.
     start()

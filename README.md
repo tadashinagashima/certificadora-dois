@@ -1,6 +1,6 @@
 # Tabuleiro de Xadrez Sensorial
 
-Projeto de Engenharia de Computação da UTFPR, Câmpus Cornélio Procópio, para a Certificadora da Competência 2. Mova as peças no tabuleiro, pressione **Enter no terminal USB** e acompanhe o lance nos dois OLEDs. O ESP32 interpreta as leituras dos 64 reeds com as regras da THC. O computador grava a partida em PGN.
+Projeto de Engenharia de Computação da UTFPR, Câmpus Cornélio Procópio, para a Certificadora da Competência 2. O tabuleiro reconhece jogadas físicas a partir de 64 sensores magnéticos. O ESP32 combina as mudanças de ocupação com as regras da biblioteca THC, orienta os jogadores em dois OLEDs e envia a partida ao computador para registro em PGN.
 
 ![Os dois OLEDs durante uma partida, da vez das brancas à captura em D5](docs/preview/partida.gif)
 
@@ -12,13 +12,13 @@ A montagem de bancada utiliza três camadas de papelão sob o vidro, com a matri
 
 1. Confira a [pinagem da montagem](docs/hardware.md#indicadores-e-alto-falante) e conecte a DevKit V1 de 30 pinos por USB de dados. [Compile e grave o firmware](docs/firmware.md#compilar-e-gravar-o-esp32).
 2. Feche o monitor serial e abra `python firmware/terminal.py --port COM9` com a porta da placa. O ambiente PlatformIO inclui pySerial. Em outro Python, instale `pyserial==3.5`.
-3. O terminal abre na mesa atual. Uma placa recém-ligada inicia em **dois jogadores**, com os OLEDs a 400 kHz. Pressione 4 para jogar contra a máquina, 2 para escolher uma lição ou 6 para editar os nomes. Monte as peças com A1 à esquerda das brancas. O LED verde indica prontidão.
-4. Mova as peças e pressione **Enter uma vez**. Os OLEDs orientam a conclusão de um gesto incompleto. Na promoção, leve o peão à última fileira e pressione **D, T, B ou C** quando a escolha aparecer. A escolha abre no primeiro pouso qualificado e aceita maiúsculas ou minúsculas durante a estabilização ou a troca física. Na vez da máquina, os OLEDs indicam de antemão a peça a colocar no destino. Uma torre escolhida com T aparece como `=R` na notação da partida.
+3. O terminal abre na mesa atual. Uma placa recém-ligada inicia em **dois jogadores**, com os OLEDs a 400 kHz. A tecla **4** alterna entre dois jogadores e máquina de pretas. Use **2** para escolher uma lição ou **6** para editar os nomes. Monte as peças com A1 à esquerda das brancas. O LED verde indica prontidão.
+4. No turno de um jogador, mova a peça e pressione **Enter**. No turno da máquina, execute o lance indicado nos OLEDs. O sistema registra a resposta automaticamente ao reconhecer o movimento completo e estável. Na promoção humana, **D, T, B ou C** escolhe a peça e confirma o lance. A tecla pode ser minúscula e pode ser pressionada durante a troca física. A máquina anuncia sua própria escolha.
 5. Use `finish` para encerrar ou `resign white` / `resign black` para registrar abandono. Aguarde o caminho do PGN antes de desligar. Se a gravação falhar, mantenha a placa ligada e use `pasta CAMINHO` e `save`.
 
-A confirmação pede **500 ms de estabilidade** da posição final. Se você já terminou e aguardou, Enter aproveita o tempo transcorrido.
+O PGN recebe automaticamente a data de início do computador, o local `UTFPR-CP`, a modalidade e os jogadores. Se uma pessoa e a máquina fizerem lances pelas pretas na mesma partida, ambas aparecem no registro.
 
-Siga o gesto e a casa nos OLEDs. Um aviso curto descendente e o LED vermelho acompanham uma rejeição. **Corrija na mesa** permite ajustar um lance diretamente e confirmar de novo. **Confira a captura** pede que você erga e recoloque a peça que capturou se o destino continuar em dúvida. Se a falha de leitura persistir, **Reponha a posição** mostra a última montagem aceita.
+A confirmação exige **500 ms de estabilidade**. Erguer e devolver uma peça à origem é um gesto silencioso. Se o destino de uma captura ficar incerto, os OLEDs pedem que a peça seja erguida e recolocada na casa final. Em caso de lance rejeitado, o jogador pode corrigir diretamente na mesa. [Orientações de jogo](docs/firmware.md#operar-pelo-terminal)
 
 Em **Tutorial**, cada lição tem montagem própria, movimentos guiados e um fim. O roque exercita os dois lados do tabuleiro. A promoção pede uma torre. O en passant começa com o avanço duplo preto que cria a oportunidade de captura. Ao concluir, pressione 2 para escolher outra lição ou use `repetir`. Os tutoriais dispensam a gravação de arquivo. [Roteiro de apresentação com peças e lances](docs/firmware.md#roteiro-de-apresentação).
 
@@ -46,7 +46,7 @@ finish
 
 ## Testes de regressão
 
-A partir de um clone limpo, com CMake 3.20+, compilador com suporte a C++17 para os testes de periféricos e Python 3.9+, execute na raiz:
+A partir de um clone limpo, com CMake 3.20+, compilador com suporte a C++17 para os testes de periféricos e Python 3.10+, execute na raiz:
 
 ```powershell
 cmake -S firmware -B firmware/build -DBUILD_TESTING=ON
@@ -66,12 +66,6 @@ O [procedimento de bancada](docs/hardware.md#conferência-antes-de-fabricar-e-us
 
 ## Equipe
 
-| Integrante | Atribuição prevista no planejamento |
-| --- | --- |
-| Bruno Ferreira de Lima | Testes, documentação e registro |
-| Daniel Chien Chen Wang | Eletrônica e estrutura física |
-| Gustavo Yudi Yamada | Algoritmos e biblioteca de xadrez |
-| Pedro Paulo da Silva Oliveira | Firmware e interface com hardware |
-| Tadashi Bello Nagashima | Coordenação e integração |
+Bruno Ferreira de Lima, Daniel Chien Chen Wang, Gustavo Yudi Yamada, Pedro Paulo da Silva Oliveira e Tadashi Bello Nagashima.
 
 As fontes incluem a [licença do projeto](LICENSE), a [licença THC](firmware/xadrez/src/thc/LICENSE), a [licença dos símbolos KiCad](hardware/eletronica/LICENSE.KICAD) e os [créditos e licenças das amostras sonoras](firmware/samples/CREDITS.md).

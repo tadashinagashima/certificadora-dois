@@ -22,6 +22,7 @@ struct InterpretationResult {
   Move move{};
   Occupancy captureTargets = 0;
   bool promotionCapture = false;
+  bool landingObserved = false;
 };
 
 bool isCastling(Piece moved, const Move& move);

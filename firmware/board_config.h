@@ -18,7 +18,7 @@ constexpr uint32_t I2C_HZ = 100000;
 constexpr uint8_t LED_GREEN = 18;
 constexpr uint8_t LED_YELLOW = 19;
 constexpr uint8_t LED_RED = 27;
-constexpr uint8_t SPEAKER_PIN = 25;
+constexpr uint8_t SPEAKER_PIN = 25;  // Digital PWM through R10 (220 ohms) and the 32.6-ohm speaker.
 
 // Direct MCP row inputs with external 47k pull-ups to the DevKit 3V3 rail.
 // Initial delay; verify row levels and settling on the assembled matrix.

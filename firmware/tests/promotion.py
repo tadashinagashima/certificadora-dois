@@ -17,8 +17,8 @@ def game(scenario="start", mode=None):
             return terminal.request(w, r, c)
 
         assert send("new " + scenario)[0].startswith("OK")
-        if mode:
-            assert send("mode " + mode)[0].startswith("OK")
+        if mode == "cpu":
+            assert send("4") == ["OK mode cpu"]
         send("sync")
         yield send
 
@@ -191,7 +191,7 @@ with game() as cmd:
     st(cmd, "last=axb2", "plies=8")
     move(cmd, "e2", "e3")
     enter(cmd)
-    cmd("mode cpu")
+    assert cmd("4") == ["OK mode cpu"]
     suggestion = next(x[4:] for x in cmd("status") if x.startswith("CPU "))
     print("THC roteiro", suggestion)
     assert suggestion == "b2>a1=D"

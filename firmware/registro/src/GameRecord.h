@@ -16,13 +16,15 @@ enum class RecordStatus {
 };
 
 struct GameMetadata {
-  std::string event = "?";
-  std::string site = "?";
+  std::string event = "Partida local";
+  std::string site = "UTFPR-CP";
   std::string date = "????.??.??";
   std::string round = "?";
   std::string white = "?";
   std::string black = "?";
 };
+
+bool validStartDate(const std::string& date);
 
 class GameRecord {
  public:
@@ -38,6 +40,9 @@ class GameRecord {
   const std::string& lastSan() const { return lastSan_; }
   const std::string& playerName(Color side) const { return side == Color::White ? metadata_.white : metadata_.black; }
   bool setPlayerName(Color side, const std::string& name);
+  bool needsStartDate() const { return !finished() && metadata_.date == "????.??.??"; }
+  bool setStartDate(const std::string& date);
+  void setComputerOpponent(bool enabled) { if (!finished()) computerOpponent_ = enabled; }
   std::string pgn() const;
 
  private:
@@ -49,6 +54,8 @@ class GameRecord {
   std::size_t plyCount_ = 0;
   GameEnd ending_{};
   bool customStart_ = false;
+  bool computerOpponent_ = false;
+  bool humanPlayedBlack_ = false, computerPlayedBlack_ = false;
 };
 
 }  // namespace chessboard

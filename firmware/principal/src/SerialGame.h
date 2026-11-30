@@ -6,29 +6,30 @@
 
 namespace principal {
 
-constexpr char protocolVersion[] = "4";
+constexpr char protocolVersion[] = "6";
 
 // Console adapter; simulated inputs are explicitly disabled on the physical board.
 class SerialGame {
  public:
 #ifdef ARDUINO
-  explicit SerialGame(std::uint64_t bootId) : bootId_(bootId) {}
+  SerialGame(std::uint64_t bootId, std::uint64_t startMs)
+      : now_(startMs), sessionStartedAt_(startMs), bootId_(bootId) {}
 #else
   SerialGame(bool simulation, std::uint64_t bootId) : simulated_(simulation), bootId_(bootId) {}
 #endif
-  std::string command(const std::string& line, std::uint32_t now);
+  std::string command(const std::string& line, std::uint64_t now);
   BoardApp& app() { return app_; }
 
  private:
-  std::string dispatch(const std::string& line);
+  std::string dispatch(const std::string& line, const std::string& startDate = {});
   std::string sessionId() const;
-  std::string start(const std::string& scenario, const Tutorial* lesson = nullptr);
+  std::string start(const std::string& scenario, const Tutorial* lesson, const std::string& startDate);
   std::string confirm();
   std::string end(bool resignation, chessboard::Color player);
   std::string status() const;
   std::string fault(chessboard::RecordStatus error);
   struct SimulatedInput {
-    std::uint32_t sampledAt = 0;
+    std::uint64_t sampledAt = 0;
     chessboard::Occupancy raw = 0;
     bool available = false;
   };
@@ -41,7 +42,9 @@ class SerialGame {
   SimulatedInput input_;
   SimulatedInput* simulation() { return simulated_ ? &input_ : nullptr; }
 #endif
-  std::uint32_t now_ = 0;
+  // BoardApp uses wrap-safe 32-bit sensor timestamps. Session age spans wraps.
+  std::uint32_t boardMillis() const { return static_cast<std::uint32_t>(now_); }
+  std::uint64_t now_ = 0, sessionStartedAt_ = 0;
   std::uint64_t bootId_;
   std::uint32_t session_ = 1;
 };

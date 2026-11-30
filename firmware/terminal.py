@@ -1,6 +1,7 @@
 """Terminal do tabuleiro sensorial para USB serial ou simulador nativo."""
 import argparse
 from contextlib import contextmanager
+from datetime import datetime
 from functools import lru_cache
 import os
 from pathlib import Path
@@ -30,7 +31,7 @@ PROMOTION_NAMES = {"D": "dama", "T": "torre", "B": "bispo", "C": "cavalo"}
 
 
 HELP = """Comandos de partida
-  Enter             Confirma o gesto completo. Também aceita confirm.
+  Enter             Confirma a jogada do jogador. Também aceita confirm.
   tutorial          Escolhe roque, promoção ou en passant.
   repetir           Reinicia a montagem da lição atual.
   nomes             Escolhe os nomes exibidos no letreiro do OLED.
@@ -39,7 +40,7 @@ HELP = """Comandos de partida
   finish            Encerra e salva o PGN.
   resign white|black  Registra abandono das brancas ou pretas e salva.
   status / pgn      Consulta os sensores e a posição / exibe o registro.
-  maquina / local    Máquina joga de pretas / dois jogadores. Mantém a posição.
+  4                 Alterna entre dois jogadores e máquina de pretas.
   som               Toca o próximo efeito na placa para avaliação.
   oled 100|400      Seleciona a frequência dos OLEDs em kHz.
   tecnico           Mostra o status bruto da placa, incluindo FEN e diagnóstico.
@@ -51,7 +52,7 @@ HINTS = {
     "CONFIRM UnexpectedPromotion": "Pressione a letra da peça pedida.",
     "CONFIRM VerifyCapture": "Levante e recoloque a peça que capturou na casa final.",
     "CONFIRM Incomplete": "Complete o movimento na mesa.",
-    "CONFIRM Settling": "A leitura ainda oscila. Centralize as peças. A confirmação está pendente.",
+    "CONFIRM Settling": "Aguardando a estabilização do lance.",
     "CONFIRM Accepted": "Lance aceito.",
     "CONFIRM UnexpectedMove": "Ajuste as peças para o lance indicado.",
     "CONFIRM NoMove": "Nenhum movimento detectado.",
@@ -212,10 +213,12 @@ def show_position(lines, notice=""):
     elif "REVIEW" in sections:
         review = sections["REVIEW"]
         if review == "Incomplete":
-            rail += ["Complete o gesto na mesa.", placement or sections.get("CUE", "")]
+            rail.append("Complete o gesto na mesa.")
+            hint = placement or sections.get("CUE") or route.replace(">", " → ")
+            if hint:
+                rail.append(hint)
         else:
-            reason = "Destino da captura por conferir." if review == "VerifyCapture" else "Leituras inconclusivas."
-            rail += [reason, "Confira a mesa e pressione Enter."]
+            rail += ["Leituras inconclusivas.", "Confira a mesa e pressione Enter."]
     elif "CORRECT" in sections:
         rail += [colored("CORRIJA NA MESA", RED), route.replace(">", " → ") if route else "Ajuste a peça na mesa."]
         if placement:
@@ -232,7 +235,7 @@ def show_position(lines, notice=""):
         elif promotion:
             rail.append(f"Pressione {promotion} ao chegar.")
         else:
-            rail.append("Complete o gesto e pressione Enter.")
+            rail.append("Execute o lance na mesa." if "CPU" in sections else "Complete o gesto e pressione Enter.")
     else:
         rail += ["SUA JOGADA", "Mova as peças. Enter confirma."]
     if io["check"] == "1" and state != "Finished":
@@ -461,10 +464,19 @@ def choose_lesson(interactive):
 
 def interact(writer, reader, args):
     def send(command):
+        if command.partition(" ")[0] in ("new", "tutorial", "4"):
+            command = f"date {datetime.fromtimestamp(time.time()):%Y.%m.%d} {command}"
         return request(writer, reader, command)
 
-    if "PROTOCOL 4" not in send("hello"):
-        raise ValueError("O dispositivo não respondeu com o protocolo 4. Atualize o firmware e o terminal juntos.")
+    hello = send("hello")
+    if "PROTOCOL 6" not in hello:
+        raise ValueError("O dispositivo não respondeu com o protocolo 6. Atualize o firmware e o terminal juntos.")
+    for line in hello:
+        if line.startswith("DATE_AGE_MS "):
+            age_ms = int(line.split()[1])
+            start = datetime.fromtimestamp(time.time() - age_ms / 1000)
+            if send(f"date {start:%Y.%m.%d}") != ["OK date"]:
+                raise ValueError("A placa não aceitou a data de início da partida.")
     directory = args.destino.resolve()
     interactive = sys.stdin.isatty() and sys.stdout.isatty()
     print(colored("TABULEIRO DE XADREZ", CYAN), " · ", args.port or "Simulador", sep="")
@@ -507,9 +519,9 @@ def interact(writer, reader, args):
                 print("[/] Digitar comando   [1] Posição   [3] PGN   [?] Ajuda")
                 return lines
             playing = any(line.startswith("STATE Tracking ") for line in lines)
-            promotion_guided = any(line.startswith(("CPU ", "TARGET ")) and "=" in line for line in lines)
-            action = "[Enter] Confirmar   " if playing and not promotion_guided and "pending=1" not in key else ""
-            print(colored(action, CYAN) + "[1] Posição   [2] Tutorial   [3] PGN   [4] Máquina   [5] Local   [6] Nomes   [?] Ajuda")
+            automatic = any(line.startswith("CPU ") or (line.startswith("TARGET ") and "=" in line) for line in lines)
+            action = "[Enter] Confirmar   " if playing and not automatic and "pending=1" not in key else ""
+            print(colored(action, CYAN) + "[1] Posição   [2] Tutorial   [3] PGN   [4] Alternar modo   [6] Nomes   [?] Ajuda")
         for line in lines:
             if interactive and command == "pgn" and line in ("PGN_BEGIN", "PGN_END"):
                 if line == "PGN_BEGIN":
@@ -526,7 +538,7 @@ def interact(writer, reader, args):
         return lines
 
     def ask_names():
-        print("Quem vai jogar? Pressione Enter para usar Brancas ou Pretas.")
+        print("Quem vai jogar? Pressione Enter para usar os nomes padrão no PGN.")
         for side, verb in (("Brancas", "white_name"), ("Pretas", "black_name")):
             while True:
                 try:
@@ -550,7 +562,7 @@ def interact(writer, reader, args):
     def shortcut(key, typed):
         if typed:
             return False
-        if key in "123456?":
+        if key in "12346?":
             return True
         if key.upper() not in PROMOTION_NAMES and key not in ("\r", "\n"):
             return False
@@ -574,8 +586,7 @@ def interact(writer, reader, args):
         except EOFError:
             break
         command = {"": "confirm", "1": "status", "2": "tutorial", "3": "pgn",
-                   "4": "mode cpu", "5": "mode local", "repetir": "tutorial restart",
-                   "maquina": "mode cpu", "máquina": "mode cpu", "local": "mode local",
+                   "repetir": "tutorial restart",
                    "6": "nomes", "?": "ajuda"}.get(command, command)
         if command == "tutorial":
             try:
@@ -604,7 +615,7 @@ def interact(writer, reader, args):
             reply = execute(command)
             verb = command.split()[0]
             if interactive and verb in ("confirm", "sync", "lift", "place", "observe", "interrupt", "wait",
-                                        "new", "mode", "tutorial", "finish", "resign", "save", "oled"):
+                                        "new", "4", "tutorial", "finish", "resign", "save", "oled"):
                 # A failed save leaves the path/error visible until the operator retries.
                 if reply and not pending and not reply[0].startswith("ERROR"):
                     note = "" if reply[0] in ("CONFIRM VerifyCapture", "CONFIRM NoLegalMatch", "CONFIRM UnexpectedMove") else HINTS.get(reply[0], "")

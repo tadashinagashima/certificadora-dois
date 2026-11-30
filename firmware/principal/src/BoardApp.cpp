@@ -5,14 +5,31 @@
 namespace principal {
 using namespace chessboard;
 
+namespace {
+bool rejectedMove(ConfirmationStatus status) {
+  using C = ConfirmationStatus;
+  return status == C::NoLegalMatch || status == C::UnexpectedMove || status == C::Ambiguous;
+}
+} // namespace
+
 BoardApp::BoardApp() { start(); }
 
-bool BoardApp::start(const ChessAdapter& initial, const Tutorial* lesson) {
+bool BoardApp::needsCorrection() const {
+  return rejectedMove(issue_);
+}
+
+void BoardApp::cancelOpenReplay() {
+  if (!record_.finished()) replay_ = false;
+}
+
+bool BoardApp::start(const ChessAdapter& initial, const Tutorial* lesson, const std::string& startDate) {
   GameController next(initial);
   GameRecord nextRecord;
   GameMetadata metadata;
+  if (!startDate.empty()) metadata.date = startDate;
   if (lesson) metadata.event = std::string("Tutorial - ") + lesson->title;
   auto result = nextRecord.begin(next.position(), metadata);
+  nextRecord.setComputerOpponent(!lesson && computerMode_);
   if (result == RecordStatus::Ok && next.state() == GameState::Finished)
     result = nextRecord.finish(next.position(), next.ending());
   if (result != RecordStatus::Ok) { fault_ = result; return false; }
@@ -26,6 +43,7 @@ bool BoardApp::start(const ChessAdapter& initial, const Tutorial* lesson) {
   issue_ = ConfirmationStatus::NoMove;
   lastEnPassant_ = requalifying_ = false;
   replay_ = false;
+  rejections_ = 0;
   lastMoveAt_ = 0;
   lastMove_ = {};
   lastVictim_ = Piece::Empty;
@@ -33,13 +51,13 @@ bool BoardApp::start(const ChessAdapter& initial, const Tutorial* lesson) {
   return true;
 }
 
-void BoardApp::setComputerMode(bool enabled) {
-  if (computerMode_ != enabled) {
-    intent_ = 0;
-    changed_ = true;
-    if (haveStable_) game_.resumeObservation(filtered_);
-  }
-  computerMode_ = enabled;
+void BoardApp::toggleComputerMode() {
+  computerMode_ = !computerMode_;
+  record_.setComputerOpponent(computerMode_);
+  intent_ = 0;
+  rejections_ = 0;
+  changed_ = true;
+  if (haveStable_ && game_.state() != GameState::AwaitingPosition) game_.resumeObservation(filtered_);
   updateSuggestion();
 }
 
@@ -69,14 +87,14 @@ std::string BoardApp::suggestedCoordinates() const {
 }
 
 void BoardApp::restartSampling() {
-  replay_ = false;
+  cancelOpenReplay();
   haveRaw_ = haveStable_ = false;
   changed_ = requalifying_ = true;
   intent_ = 0;
 }
 
 void BoardApp::inputLost() {
-  replay_ = false;
+  cancelOpenReplay();
   if (game_.state() != GameState::AwaitingPosition && game_.state() != GameState::Finished)
     issue_ = ConfirmationStatus::UnreliableInput;
   intent_ = 0;
@@ -103,7 +121,7 @@ void BoardApp::sample(Occupancy raw, std::uint32_t now) {
   const bool transition = filtered_ != previous;
   if (transition) {
     positionSince_ = now;
-    replay_ = false;
+    cancelOpenReplay();
   }
   if (!haveStable_ && raw != filtered_) return;
   haveStable_ = true;
@@ -119,6 +137,7 @@ void BoardApp::sample(Occupancy raw, std::uint32_t now) {
   } else game_.observe(filtered_, brief);
   if (game_.state() == GameState::Finished || game_.state() == GameState::AwaitingPosition) return;
   if (official) {
+    rejections_ = 0;
     if (transition || recovered) game_.clearAttempt();
     if (raw == filtered_ || transition) intent_ = 0;
     issue_ = ConfirmationStatus::NoMove;
@@ -169,11 +188,13 @@ ConfirmationStatus BoardApp::evaluate(std::uint32_t now) {
   if (fault_ != RecordStatus::Ok) return C::ApplyFailed;
   GameController next = game_;
   const auto* expected = suggestion_.from == kInvalidSquare ? nullptr : &suggestion_;
-  const bool machinePromotion = computerMode_ && expected && expected->promotion != Promotion::None;
-  const bool stable = settled(now);
-  const bool submit = stable && (confirming() || machinePromotion);
-  auto confirmation = next.review(expected, submit, machinePromotion);
   const auto official = game_.position().occupancy();
+  const bool automatic = machineTurn();
+  const bool stable = settled(now);
+  // A lift alone can match the final occupancy of a capture. Keep collecting
+  // evidence until review identifies the landing or the player asks for help.
+  const bool submit = stable && (confirming() || (automatic && (filtered_ & ~official)));
+  auto confirmation = next.review(expected, submit, automatic);
   if (confirming()) {
     // A victim can be replaced as the mover lifts in the very same frame.
     // Once their footprints are disjoint, only an identified move links them.
@@ -182,9 +203,12 @@ ConfirmationStatus BoardApp::evaluate(std::uint32_t now) {
         ((filtered_ ^ official) & intent_) != 0;
     if (!continuous) intent_ = 0;
   }
-  if (stable && (confirming() || machinePromotion) && confirmation.status == C::Ready)
+  if (stable && (confirming() || automatic) && confirmation.status == C::Ready)
     confirmation = next.accept(confirmation.move);
   const auto result = confirmation.status;
+  const bool wrongMachineMove = automatic && (submit || result == C::UnexpectedMove);
+  if (stable && rejectedMove(result) && (confirming() || (wrongMachineMove && result != issue_)))
+    ++rejections_;
   if (result == C::UnreliableInput || (submit && result != C::Incomplete && result != C::VerifyCapture))
     intent_ = 0;
   if (game_.state() != GameState::AwaitingCapture && next.state() == GameState::AwaitingCapture &&
@@ -198,6 +222,7 @@ ConfirmationStatus BoardApp::evaluate(std::uint32_t now) {
       fault_ = recorded;
       return ConfirmationStatus::ApplyFailed;
     }
+    rejections_ = 0;
     replay_ = true;
     lastMove_ = confirmation.move;
     lastMoveAt_ = now;
@@ -213,17 +238,22 @@ ConfirmationStatus BoardApp::evaluate(std::uint32_t now) {
   if (game_.state() != GameState::AwaitingPosition || issue_ == ConfirmationStatus::NoMove)
     issue_ = !stable && game_.state() == GameState::Tracking ?
         (confirming() ? C::Settling : C::NoMove) : result;
+  // A preview may be consistent with a capture while the mover is still in hand.
+  if (game_.state() == GameState::Tracking &&
+      (issue_ == C::VerifyCapture || (rejectedMove(issue_) && !rejections_)))
+    issue_ = C::Incomplete;
   return result;
 }
 
 bool BoardApp::promote(Promotion piece, std::uint32_t now) {
   if (!haveStable_ || now - lastSample_ > board::MAX_SAMPLE_GAP_MS || fault_ != RecordStatus::Ok) return false;
+  if (machineTurn()) return false;
   if (game_.state() == GameState::AwaitingPromotion && suggestion_.promotion != Promotion::None &&
       suggestion_.promotion != piece) {
+    ++rejections_;
     issue_ = ConfirmationStatus::UnexpectedPromotion;
     return false;
   }
-  if (computerMode_ && suggestion_.promotion != Promotion::None) return false;
   if (!game_.selectPromotion(piece)) return false;
   // The replacement can be in the player's hand when the key arrives.
   intent_ = filtered_ ^ game_.position().occupancy();
@@ -257,7 +287,7 @@ Indicators BoardApp::indicators(std::uint32_t now) const {
     out.green = !savePending();
     out.yellow = savePending();
   } else if (state == GameState::AwaitingPromotion || state == GameState::AwaitingCapture ||
-             issue_ == ConfirmationStatus::Incomplete || issue_ == ConfirmationStatus::VerifyCapture || !settled(now)) out.yellow = true;
+             issue_ == ConfirmationStatus::Incomplete || !settled(now)) out.yellow = true;
   else out.green = true;
   return out;
 }

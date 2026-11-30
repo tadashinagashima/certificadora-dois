@@ -54,7 +54,7 @@ void GameController::markInputInterrupted() {
   leaveInteraction(GameState::AwaitingPosition, 0);
 }
 
-ConfirmationResult GameController::review(const Move* expected, bool requested, bool machinePromotion) {
+ConfirmationResult GameController::review(const Move* expected, bool requested, bool machineTurn) {
   if (state_ == GameState::Finished) return {ConfirmationStatus::GameFinished, {}};
   auto snapshot = tracker_.snapshot();
   if (state_ == GameState::AwaitingPosition)
@@ -67,7 +67,7 @@ ConfirmationResult GameController::review(const Move* expected, bool requested, 
   if (state_ == GameState::AwaitingPromotion &&
       !(snapshot.currentOccupancy & (Occupancy{1} << promotionSquare_)))
     return {ConfirmationStatus::Incomplete, {}};
-  const auto choice = machinePromotion && expected ? expected->promotion : selection_;
+  const auto choice = machineTurn && expected ? expected->promotion : selection_;
   const auto result = interpretMove(snapshot, position_, choice, evidenceFrom_, expected);
   using I = InterpretationStatus;
   using C = ConfirmationStatus;
@@ -78,8 +78,9 @@ ConfirmationResult GameController::review(const Move* expected, bool requested, 
     case I::Incomplete: return {C::Incomplete, {}};
     case I::Ambiguous:
       if (result.captureTargets) {
-        const bool automatic = result.promotionCapture && (!expected ||
-            (expected->promotion != Promotion::None && (result.captureTargets & (Occupancy{1} << expected->to))));
+        const bool targetMatches = !expected || (result.captureTargets & (Occupancy{1} << expected->to));
+        const bool automatic = result.landingObserved && targetMatches &&
+            (machineTurn || (result.promotionCapture && (!expected || expected->promotion != Promotion::None)));
         if (!requested && (!automatic || state_ == GameState::AwaitingCapture)) return {C::VerifyCapture, {}};
         evidenceFrom_ = snapshot.frameCount;
         captureTargets_ = result.captureTargets;
@@ -99,7 +100,7 @@ ConfirmationResult GameController::review(const Move* expected, bool requested, 
         state_ = GameState::AwaitingPromotion;
         return {result.status == I::PromotionRequired ? C::PromotionRequired : C::UnexpectedPromotion, {}};
       }
-      if (machinePromotion && move.promotion != Promotion::None) {
+      if (machineTurn && move.promotion != Promotion::None) {
         promotionSquare_ = move.to;
         selection_ = move.promotion;
         state_ = GameState::AwaitingPromotion;

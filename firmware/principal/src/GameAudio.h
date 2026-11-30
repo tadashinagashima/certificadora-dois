@@ -14,7 +14,9 @@ class GameAudio {
   enum class Beat { Impact, PromotionHit, Threat, Ending, Done };
   Beat beat_ = Beat::Done;
   std::uint32_t moveAt_ = 0, soundedAt_ = 0, durationMs_ = 0;
-  chessboard::ConfirmationStatus previous_ = chessboard::ConfirmationStatus::NoMove;
+  chessboard::GameState previousState_ = chessboard::GameState::AwaitingPosition;
+  unsigned previousRejections_ = 0;
+  bool unreliable_ = false;
   bool finished_ = false;
 };
 

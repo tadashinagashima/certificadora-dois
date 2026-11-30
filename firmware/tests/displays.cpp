@@ -44,6 +44,15 @@ int main() {
   run(600);
   CHECK(glyphs.find("Aurora") != glyphs.npos);
   cmd("lift e2");
+  cmd("wait 600");
+  run(600);
+  CHECK(glyphs.find("COMPLETE O LANCE") != glyphs.npos &&
+        glyphs.find("CONFIRA") == glyphs.npos && glyphs.find("AJUSTE") == glyphs.npos);
+  cmd("place e2");
+  cmd("wait 600");
+  run(600);
+  CHECK(!sim.app().needsCorrection());
+  cmd("lift e2");
   cmd("place e4");
   run(600);
   CHECK(glyphs.find("E2>E4") != glyphs.npos &&
@@ -85,6 +94,14 @@ int main() {
   Wire1.failWrite = false;
   run(3300);
   CHECK(display::rightOnline());
+  cmd("place d7");
+  cmd("wait 550");
+  cmd("4");
+  run(600);
+  CHECK(glyphs.find("Jogue na mesa") != glyphs.npos && glyphs.find("Enter confirma") == glyphs.npos);
+  cmd("4");
+  run(600);
+  CHECK(glyphs.find("Enter confirma") != glyphs.npos);
   cmd("finish");
   run(500);
   CHECK(glyphs.find("PGN PENDENTE") != glyphs.npos);

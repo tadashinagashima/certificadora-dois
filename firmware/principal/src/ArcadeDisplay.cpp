@@ -358,8 +358,8 @@ void render(Frame& left, Frame& right, const BoardApp& app, std::uint32_t now) {
     return;
   }
   const auto issue = app.issue();
-  if (issue == ConfirmationStatus::VerifyCapture || issue == ConfirmationStatus::UnreliableInput) {
-    header(left, issue == ConfirmationStatus::VerifyCapture ? "CAPTURA" : "LEITURA");
+  if (issue == ConfirmationStatus::UnreliableInput) {
+    header(left, "LEITURA");
     left.center("CONFIRA A MESA", 30);
     boardMap(right, observed, expected ^ observed, now);
     right.text("ENTER", 67, 29);
@@ -372,19 +372,20 @@ void render(Frame& left, Frame& right, const BoardApp& app, std::uint32_t now) {
     const auto goal = hasGuide ? moveOccupancy(game.position(), expected, guided) : expected;
     const auto extra = observed & ~goal;
     const auto missing = goal & ~observed;
-    const auto focus = firstIndex(extra ? extra : missing);
+    const bool landCapture = app.machineTurn() && !extra && !missing && issue == ConfirmationStatus::Incomplete;
+    const auto focus = landCapture ? guided.to : firstIndex(extra ? extra : missing);
     const auto source = firstIndex(expected & ~observed);
     const auto piece = extra && focus < 64 && game.position().pieceAt(focus) != Piece::Empty
         ? game.position().pieceAt(focus) : source < 64 ? game.position().pieceAt(source) : Piece::Empty;
     gesture(left, piece, !extra, now);
-    left.center(issue == ConfirmationStatus::Settling ? "CENTRALIZE" :
+    left.center(issue == ConfirmationStatus::Settling ? "AGUARDE" :
                 hasGuide && focus < 64 ? (extra ? "RETIRE" : "COLOQUE") :
                 issue == ConfirmationStatus::Incomplete ? "COMPLETE O LANCE" : "AJUSTE A PECA", 55);
     header(right, hasGuide ? "PROXIMA ACAO" : "CASAS ALTERADAS");
-    boardMap(right, observed, extra | missing, now);
+    boardMap(right, observed, landCapture ? Occupancy{1} << focus : extra | missing, now);
     if (focus < 64) right.text(coordinate(focus).c_str(), 67, 24, 2);
     const char* hint = guided.promotion != Promotion::None ? promotionLabel(guided.promotion).name :
-                       app.confirming() ? "AGUARDE" : "ENTER";
+                       app.machineTurn() ? "NA MESA" : app.confirming() ? "AGUARDE" : "ENTER";
     right.text(hint, 63, 49);
     return;
   }
@@ -477,7 +478,7 @@ void render(Frame& left, Frame& right, const BoardApp& app, std::uint32_t now) {
   right.center(focus.c_str(), 22, focus.size() <= 8 ? 2 : 1);
   const auto promotion = app.suggestedMove().promotion;
   right.center(promotion != Promotion::None ? promotionLabel(promotion).name :
-               app.confirming() ? "Complete o gesto" : "Enter confirma", 53);
+               guided ? "Jogue na mesa" : app.confirming() ? "Complete o gesto" : "Enter confirma", 53);
 }
 
 } // namespace arcade

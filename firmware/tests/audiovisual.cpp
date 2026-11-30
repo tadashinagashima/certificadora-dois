@@ -1,7 +1,7 @@
 #include <algorithm>
+#include <cstdlib>
 #include <iostream>
 #include <set>
-#include <stdexcept>
 #include <vector>
 
 #include "ArcadeDisplay.h"
@@ -11,9 +11,12 @@
 
 using board::Cue;
 using principal::SerialGame;
-#define CHECK(expr)                               \
-  do {                                            \
-    if (!(expr)) throw std::runtime_error(#expr); \
+#define CHECK(expr)                                                    \
+  do {                                                                 \
+    if (!(expr)) {                                                     \
+      std::cerr << __LINE__ << ": " << #expr << std::endl;              \
+      std::exit(1);                                                    \
+    }                                                                  \
   } while (false)
 
 void bankAndReplacement() {
@@ -120,7 +123,116 @@ void cancelReplay() {
   CHECK(audio.update(app, at + 1300) == Cue::None);
 }
 
+void interactionCues() {
+  using namespace chessboard;
+  SerialGame sim(true, 4);
+  principal::GameAudio audio;
+  auto& app = sim.app();
+  auto command = [&](const char* text) { return sim.command(text, 0); };
+  auto cue = [&] { return audio.update(app, 0); };
+  command("sync");
+  CHECK(cue() == Cue::None);
+  command("lift a1");  // Even an initially blocked rook can be picked up and returned.
+  command("wait 600");
+  CHECK(cue() == Cue::None && !app.needsCorrection());
+  command("place a1");
+  CHECK(cue() == Cue::None);
+  command("lift e2");
+  command("wait 600");
+  CHECK(cue() == Cue::None);
+  CHECK(command("confirm") == "CONFIRM Incomplete\n");
+  CHECK(cue() == Cue::None);
+  command("place e2");
+  CHECK(cue() == Cue::None);
+  command("lift e2");
+  command("place e5");
+  command("wait 600");
+  CHECK(cue() == Cue::None);
+  CHECK(command("confirm") == "CONFIRM NoLegalMatch\n");
+  CHECK(cue() == Cue::Correct && cue() == Cue::None);
+  command("sync");
+  CHECK(cue() == Cue::None);
+  CHECK(command("new promotion_capture_w").find("OK") == 0);
+  command("sync");
+  command("lift a7");
+  command("wait 600");
+  CHECK(app.game().state() == GameState::Tracking && cue() == Cue::None);
+  command("lift b8");
+  command("place b8");
+  CHECK(app.game().state() == GameState::AwaitingPromotion && cue() == Cue::Prompt);
+  command("sync");
+  CHECK(cue() == Cue::None);
+  CHECK(command("new ambiguous").find("OK") == 0);
+  command("sync");
+  command("lift a1");
+  command("wait 600");
+  CHECK(app.game().state() == GameState::Tracking);
+  CHECK(cue() == Cue::None);
+  const auto status = command("status");
+  CHECK(status.find("REVIEW Incomplete") != status.npos && status.find("red=0") != status.npos);
+  CHECK(command("confirm") == "CONFIRM VerifyCapture\n");
+  CHECK(cue() == Cue::Prompt && cue() == Cue::None);
+  command("lift b1");
+  CHECK(cue() == Cue::None);
+  command("place b1");
+  CHECK(cue() == Cue::None);
+  command("wait 550");
+  CHECK(app.record().lastSan() == "Rxb1" && audio.update(app, app.lastMoveAt()) == Cue::Move);
+  app.restartSampling();
+  CHECK(cue() == Cue::None);
+  app.inputLost();
+  CHECK(cue() == Cue::Correct && cue() == Cue::None);
+}
+
+void finishingReplay(bool lesson) {
+  using namespace chessboard;
+  SerialGame sim(true, 5);
+  auto& app = sim.app();
+  principal::GameAudio audio;
+  if (lesson) {
+    for (auto cmd : {"tutorial promocao", "sync", "lift a7", "place a8"})
+      CHECK(sim.command(cmd, 0).find("OK") == 0);
+    CHECK(app.game().state() == GameState::AwaitingPromotion);
+    CHECK(audio.update(app, 0) == Cue::Prompt);
+    CHECK(sim.command("d", 0) == "ERROR Promotion\n");
+    CHECK(audio.update(app, 1) == Cue::Correct);
+    sim.command("lift a8", 0);
+    CHECK(audio.update(app, 0) == Cue::None);
+    sim.command("t", 0);
+    sim.command("place a8", 0);
+    sim.command("wait 550", 0);
+    CHECK(app.lessonComplete() && app.record().lastSan() == "a8=R+");
+  } else {
+    for (auto cmd : {"sync", "lift f2", "place f3", "confirm", "lift e7", "place e5", "confirm",
+                     "lift g2", "place g4", "confirm", "lift d8", "place h4", "confirm"})
+      CHECK(sim.command(cmd, 0).find("ERROR") == std::string::npos);
+    CHECK(app.game().ending().reason == EndReason::Checkmate);
+  }
+  const auto at = app.lastMoveAt();
+  const auto official = app.game().position().occupancy();
+  const auto raw = official & (official - 1);
+  CHECK(audio.update(app, at) == Cue::Move);
+  std::vector<Cue> heard;
+  for (unsigned dt = 25; dt <= 4500; dt += 25) {
+    if (dt == 250) app.restartSampling();
+    if (dt == 350) app.inputLost();
+    app.sample(raw, at + dt);
+    CHECK(app.replayActive());
+    const auto effect = audio.update(app, at + dt);
+    if (effect != Cue::None) heard.push_back(effect);
+  }
+  CHECK(app.sensorOccupancy() == raw && app.record().finished());
+  const std::vector<Cue> expected = lesson ? std::vector<Cue>{Cue::Promote, Cue::Check, Cue::Lesson}
+                                           : std::vector<Cue>{Cue::Check, Cue::Mate};
+  CHECK(heard == expected);
+  CHECK(app.start() && !app.replayActive());
+  CHECK(audio.update(app, at + 5000) == Cue::None);
+}
+
 int main() {
+  interactionCues();
+  finishingReplay(false);
+  finishingReplay(true);
   bankAndReplacement();
   nominalPromotion();
   latePromotion();

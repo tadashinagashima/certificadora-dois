@@ -694,7 +694,7 @@
 (text "SOM DE JOGO · PWM" (at 205.74 152.4 0) (effects (font (size 2 2)) (justify left top)) (uuid 54f4c8b0-b180-45ab-be13-099792076975))
 (symbol (lib_id "Sensory:R") (at 241.3 172.72 90) (unit 1) (in_bom yes) (on_board yes) (dnp no) (uuid b3b050d3-28b8-40e2-aa3c-bfdabdbb3e60)
     (property "Reference" "R10" (at 241.3 162.56 90) (effects (font (size 1.27 1.27))))
-    (property "Value" "330" (at 241.3 165.10 90) (effects (font (size 1.27 1.27))))
+    (property "Value" "220" (at 241.3 165.10 90) (effects (font (size 1.27 1.27))))
     (instances (project "tabuleiro-sensorial" (path "/46e77f82-f508-5314-b208-a58521003af0/453235dc-5653-5b38-90fc-65ce6d2d925d" (reference "R10") (unit 1)))))
 (symbol (lib_id "Sensory:Speaker") (at 269.24 172.72 0) (unit 1) (in_bom yes) (on_board yes) (dnp no) (uuid 095cbbd9-7127-4cb1-9685-e1a815d8bbb0)
     (property "Reference" "LS1" (at 269.24 162.56 0) (effects (font (size 1.27 1.27))))

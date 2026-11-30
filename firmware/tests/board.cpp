@@ -281,6 +281,61 @@ int main() {
     app.sample(raw, 1100);
     CHECK(app.record().lastSan() == "a8=R+");
   }
+  {  // Black has only Kxg7. Its suggested destination alone cannot prove a capture.
+    Rig r;
+    ChessAdapter initial;
+    CHECK(initial.loadFen("7k/6Q1/8/8/8/8/8/K7 b - - 0 1") && r.app.start(initial));
+    r.raw = initial.occupancy();
+    r.wait(75);
+    r.app.toggleComputerMode();
+    CHECK(r.app.game().state() == GameState::AwaitingPosition);
+    r.wait(500);
+    CHECK(r.app.suggestedCoordinates() == "h8>g7");
+    r.raw &= ~(Occupancy{1} << 63);
+    r.wait(800);
+    CHECK(r.app.record().plyCount() == 0 && r.app.game().state() == GameState::Tracking);
+    const Occupancy victim = Occupancy{1} << 54;
+    r.raw &= ~victim;
+    r.wait(25);
+    r.raw |= victim;
+    r.wait(550);
+    CHECK(r.app.record().plyCount() == 0 && !r.app.needsCorrection());
+    r.raw &= ~victim;
+    r.wait(75);
+    r.raw |= victim;
+    r.wait(500);
+    CHECK(r.app.record().plyCount() == 0);
+    r.wait(50);
+    CHECK(r.app.record().plyCount() == 1 && r.app.record().lastSan() == "Kxg7");
+  }
+  {  // Two witnessed victims need fresh evidence, even when THC has named one.
+    Rig r;
+    ChessAdapter initial;
+    CHECK(initial.loadFen("rN2k3/8/8/8/8/8/8/R6K b - - 0 1") && r.app.start(initial));
+    r.app.toggleComputerMode();
+    r.raw = initial.occupancy();
+    r.wait(550);
+    const auto move = r.app.suggestedMove();
+    CHECK(move.from == 56 && (move.to == 0 || move.to == 57));
+    r.raw &= ~(Occupancy{1} << move.from);
+    r.wait(600);
+    CHECK(r.app.game().state() == GameState::Tracking && !r.app.needsCorrection());
+    for (Square dest : {Square(0), Square(57)}) {
+      const auto bit = Occupancy{1} << dest;
+      r.raw &= ~bit;
+      r.wait(75);
+      r.raw |= bit;
+      r.wait(75);
+    }
+    r.wait(550);
+    CHECK(r.app.game().state() == GameState::AwaitingCapture && r.app.record().plyCount() == 0);
+    const auto target = Occupancy{1} << move.to;
+    r.raw &= ~target;
+    r.wait(75);
+    r.raw |= target;
+    r.wait(550);
+    CHECK(r.app.record().plyCount() == 1 && r.app.lastMove().to == move.to);
+  }
   {  // Physical console never injects occupancy or accepts fixture positions.
     SerialGame physical(false, 1);
     for (auto command :
@@ -288,6 +343,10 @@ int main() {
           "wait 10", "new mate", "interrupt"})
       CHECK(physical.command(command, 0) == "ERROR SimulationOnly\n");
     CHECK(physical.app().game().state() == GameState::AwaitingPosition);
+    const std::uint64_t wrap = std::uint64_t{1} << 32;
+    CHECK(physical.command("new", wrap - 500) == "OK new start\n");
+    CHECK(physical.command("hello", wrap + 500).find("DATE_AGE_MS 1000\n") != std::string::npos);
+    CHECK(physical.command("hello", 2 * wrap).find("DATE_AGE_MS 4294967796\n") != std::string::npos);
   }
   std::puts(
       "Aquisicao, debounce, lacunas, sinais, promocao, abandono, wrap, "

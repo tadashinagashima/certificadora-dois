@@ -13,15 +13,17 @@ class BoardApp {
  public:
   BoardApp();
   bool start(const chessboard::ChessAdapter& initial = chessboard::ChessAdapter{},
-             const Tutorial* lesson = nullptr);
+             const Tutorial* lesson = nullptr, const std::string& startDate = {});
   void sample(chessboard::Occupancy raw, std::uint32_t now);
   void restartSampling();
   void inputLost();
   chessboard::ConfirmationStatus confirm(std::uint32_t now);
   bool promote(chessboard::Promotion piece, std::uint32_t now);
   bool finish(bool resignation = false, chessboard::Color player = chessboard::Color::White);
-  void setComputerMode(bool enabled);
+  void toggleComputerMode();
   bool computerMode() const { return computerMode_; }
+  bool machineTurn() const { return computerMode_ && suggestion_.from != chessboard::kInvalidSquare; }
+  bool setStartDate(const std::string& date) { return record_.setStartDate(date); }
   bool setPlayerName(chessboard::Color side, const std::string& name) {
     return record_.setPlayerName(side, name);
   }
@@ -36,10 +38,8 @@ class BoardApp {
   const LessonStep* step() const;
   std::uint32_t lastMoveAt() const { return lastMoveAt_; }
   bool replayActive() const { return replay_; }
-  bool needsCorrection() const {
-    using C = chessboard::ConfirmationStatus;
-    return issue_ == C::NoLegalMatch || issue_ == C::UnexpectedMove || issue_ == C::Ambiguous;
-  }
+  bool needsCorrection() const;
+  unsigned rejections() const { return rejections_; }
   chessboard::Piece lastVictim() const { return lastVictim_; }
   const chessboard::Move& lastMove() const { return lastMove_; }
   bool lastEnPassant() const { return lastEnPassant_; }
@@ -56,6 +56,7 @@ class BoardApp {
  private:
   chessboard::ConfirmationStatus evaluate(std::uint32_t now);
   void updateSuggestion();
+  void cancelOpenReplay();
   bool computerMode_ = false;
   chessboard::Move suggestion_{};
   chessboard::GameController game_;
@@ -71,6 +72,7 @@ class BoardApp {
   bool changed_ = false, requalifying_ = false;
   const Tutorial* lesson_ = nullptr;
   chessboard::ConfirmationStatus issue_ = chessboard::ConfirmationStatus::NoMove;
+  unsigned rejections_ = 0;  // Rejected confirmations in the current gesture.
   bool replay_ = false;
   bool lastEnPassant_ = false;
   bool saved_ = false;

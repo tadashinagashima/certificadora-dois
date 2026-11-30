@@ -6,7 +6,7 @@ As fontes editáveis são o [projeto KiCad 10](../hardware/eletronica/tabuleiro-
 
 A montagem usa uma DevKit V1 com ESP-WROOM-32, módulo CJMCU-2317 com MCP23017-E/SS, 64 reeds normalmente abertos, 64 diodos 1N4148 PTH, três LEDs, um alto-falante passivo e dois OLEDs I²C. O computador alimenta o protótipo, controla a partida por USB serial e recebe o PGN.
 
-O pino **3V3/R15** alimenta a rede `3V3_IO`; GND é comum. **VIN/L15 fica desconectado.** Não usar fonte externa nem aplicar 5 V ao MCP, OLED ou sinais. Wi-Fi e Bluetooth não são necessários e não são inicializados pelo diagnóstico. O regulador marcado `1117C 33 D405` pertence à placa; sua capacidade útil será conferida no teste com o computador e cabo da demonstração.
+O pino **3V3/R15** alimenta a rede `3V3_IO`; GND é comum. **VIN/L15 fica desconectado.** Não usar fonte externa nem aplicar 5 V ao MCP, OLED ou sinais. Wi-Fi e Bluetooth não são necessários e não são inicializados pelo diagnóstico. O regulador de 3,3 V da própria placa alimenta os periféricos.
 
 Não duplicar passivos já existentes nos módulos. A BOM pode ser exportada do projeto KiCad conforme instruções ao final deste guia.
 
@@ -19,7 +19,7 @@ A1 usa identificadores **L1…L15 e R1…R15**, definidos neste projeto de cima 
 | Wire · SDA / SCL do MCP | 21 / 22 | R5 / R2 | 100 kHz, pull-ups existentes a 3,3 V |
 | Wire1 · SDA / SCL dos OLEDs | 32 / 33 | L6 / L7 | 100 ou 400 kHz, pull-ups integrados nos módulos |
 | LEDs verde / amarelo / vermelho | 18 / 19 / 27 | R7 / R6 / L10 | Ativos HIGH, 100 Ω / 100 Ω / 1 kΩ |
-| Alto-falante de headset | 25 | L8 | PWM digital por I²S/DMA, 330 Ω em série, retorno a GND |
+| Alto-falante de headset | 25 | L8 | PWM digital por I²S/DMA, 220 Ω em série, retorno a GND |
 | RESET MCP | 14 | L11 | Open-drain, pull-up externo de 10 kΩ |
 | Alimentação dos periféricos | — | R15 | Saída 3V3 da placa |
 | Terra | — | L14 / R14 | GND comum |
@@ -43,7 +43,7 @@ U1 representa o **CI SSOP28**, não a ordem dos headers do CJMCU-2317. Conferir 
 
 Cada casa conecta `ROW → anodo 1N4148 → catodo → reed → COL`. A faixa do diodo aponta para o reed/coluna. SW1/D1=a1, SW8/D8=h1, SW57/D57=a8 e SW64/D64=h8.
 
-**R16…R23 são oito pull-ups de 47 kΩ**, um entre cada ROW e 3V3_IO; a equipe confirmou seu estoque. As linhas chegam diretamente ao MCP e ficam LOW quando a casa da coluna selecionada está ocupada. Não adicionar pull-ups de 10 kΩ em paralelo.
+**R16…R23 são oito pull-ups de 47 kΩ** ligados entre cada ROW e 3V3_IO. As linhas chegam diretamente ao MCP e ficam LOW quando a casa da coluna selecionada está ocupada. Não adicionar pull-ups de 10 kΩ em paralelo.
 
 A varredura mantém `OLATA=OLATB=0`, libera a coluna anterior e seleciona uma única saída LOW. Nas colunas liberadas, o driver de saída fica desligado e o pull-up interno mantém o pino em HIGH. A aplicação e o diagnóstico configuram `GPPUA=0xBF` e `GPPUB=0x80` após cada reset. As oito linhas dos reeds continuam usando apenas os resistores externos de 47 kΩ. O firmware aguarda **300 µs** antes de ler GPIOA e GPIOB. Os dois bytes contêm também os bits das colunas, embora só os bits das linhas determinem a ocupação. GPA7 e GPB7 servem exclusivamente para selecionar colunas. [Datasheet MCP23017, revisão D](https://ww1.microchip.com/downloads/aemDocuments/documents/APID/ProductDocuments/DataSheets/MCP23017-Data-Sheet-DS20001952.pdf)
 
@@ -69,7 +69,7 @@ Confira a serigrafia antes de ligar os conectores. Os módulos ficam lado a lado
 
 Ao ligar, Wire opera a 100 kHz no MCP23017 e Wire1 a 400 kHz nos dois OLEDs. Aplicação e diagnóstico usam esses valores. No terminal da partida, `oled 100` reduz a velocidade dos OLEDs e `oled 400` restaura o padrão. A mudança ajusta o relógio de Wire1 durante a partida e preserva o quadro em envio. `tecnico` informa a frequência, os dois endereços e o estado de cada módulo. Uma falha de comunicação em Wire1 permite continuar a varredura da matriz em Wire.
 
-Os dois OLEDs responderam nas duas velocidades com as 32 peças paradas após a troca do fio de SCL. Em duas coletas posteriores com a mesa vazia, o firmware completou 15,5–16,0 pares de quadros/s a 100 kHz e 19,9–20,0 a 400 kHz, em janelas de cerca de 11 s com e sem efeitos sonoros. Ambas registraram zero falhas de varredura e de áudio. Na montagem, a equipe observou animações mais fluidas a 400 kHz, com a mesma qualidade sonora nas duas velocidades.
+Os dois OLEDs funcionaram a 100 e 400 kHz nos ensaios de bancada. A equipe observou maior fluidez a 400 kHz e qualidade sonora semelhante nas duas frequências.
 
 #### Indicadores e alto-falante
 
@@ -84,15 +84,15 @@ As medidas da montagem dão luminosidades visualmente semelhantes nos três indi
 
 #### Áudio no circuito montado
 
-A ligação montada é **GPIO25/L8 → R10 de 330 Ω → LS1 de 32,6 Ω → GND**. Os resistores dos LEDs são 100 Ω no verde (GPIO18/R7), 100 Ω no amarelo (GPIO19/R6) e 1 kΩ no vermelho (GPIO27/L10). Os dois barramentos I²C conservam a pinagem. A versão de apresentação usa apenas estes componentes.
+A ligação montada é **GPIO25/L8 → R10 de 220 Ω → LS1 de 32,6 Ω → GND**.
 
 O ESP32 modula a largura dos pulsos na saída digital GPIO25 a 96 kHz nominais. Nas pausas, o duty é zero. Ao fim de um efeito, o firmware drena zeros, comuta o pino para a saída digital LOW e para o transmissor. Em caso de falha, a comutação para LOW precede a recuperação. Durante o efeito, o circuito de uma só saída apresenta componente contínua. A polarização foi incorporada à gravação e decai até zero ao fim de cada efeito.
 
-Usando 3,3 V ideais e a resistência contínua da bobina, a corrente de pulso calculada é **9,1 mA**. Para duty médio `D` entre 0 e 1, o modelo resistivo dá corrente média de `9,1 × D` mA e RMS de `9,1 × √D` mA. As potências médias estimadas são `27,3 × D` mW no resistor e `2,70 × D` mW na bobina. Na sequência da demonstração, a maior média móvel de duty em 100 ms foi de 48,2%, equivalente a cerca de 13,2 mW e 1,30 mW, respectivamente. Esses valores são cálculos para a sequência reproduzida. A impedância em alta frequência, a saída real do GPIO e a resposta mecânica do headset afetam a corrente, a temperatura e o som.
+Usando 3,3 V ideais e a resistência contínua da bobina, a corrente de pulso calculada é **13,1 mA**. Para duty médio `D` entre 0 e 1, o modelo resistivo dá corrente média de `13,1 × D` mA e RMS de `13,1 × √D` mA. As potências médias estimadas são `37,5 × D` mW no resistor e `5,56 × D` mW na bobina. Na sequência da demonstração, a maior média móvel de duty em 100 ms foi de 48,2%, equivalente a cerca de 18,1 mW e 2,68 mW, respectivamente. Esses valores são cálculos para a sequência reproduzida. A impedância em alta frequência, a saída real do GPIO e a resposta mecânica do headset afetam a corrente, a temperatura e o som.
 
-Sem filtro externo, a tensão no pino continua pulsada. A portadora e suas bandas laterais chegam à carga. O headset atenua parte da energia fora da faixa audível, com resposta dependente da montagem. O vídeo e os arquivos de escuta representam a banda de áudio. Para medir no protótipo, referencie ambas as pontas do osciloscópio ao GND da placa e meça cada lado de R10. A diferença dividida por 330 Ω fornece a corrente instantânea. Confira a largura dos pulsos durante o som e o nível LOW em repouso. [Ensaio de áudio, aquisição e telas](firmware.md#avaliação-no-protótipo)
+Sem filtro externo, a tensão no pino continua pulsada. A portadora e suas bandas laterais chegam à carga. O headset atenua parte da energia fora da faixa audível, com resposta dependente da montagem. O vídeo e os arquivos de escuta representam a banda de áudio. Para medir no protótipo, referencie ambas as pontas do osciloscópio ao GND da placa e meça cada lado de R10. A diferença dividida por 220 Ω fornece a corrente instantânea. Confira a largura dos pulsos durante o som e o nível LOW em repouso. [Ensaio de áudio, aquisição e telas](firmware.md#avaliação-no-protótipo)
 
-**Ensaio opcional de volume.** R10 montado é de 330 Ω. Para ensaiar 220 Ω, desligue o USB, substitua somente R10 e mantenha a cápsula na mesma posição. Com 3,3 V ideais e 32,6 Ω na bobina, a corrente de pulso calculada passa de 9,1 para 13,1 mA. Isso equivale a +3,1 dB na tensão sobre a bobina para a mesma gravação. Compare à distância de jogo, no mesmo ambiente. Se medir a corrente, divida a queda em R10 pelo valor instalado. A ficha da Espressif especifica a corrente de saída sob condições de tensão e força de acionamento. A resposta acústica e a potência nominal da cápsula reaproveitada precisam ser verificadas na montagem. [Características elétricas do ESP32-WROOM-32, seção 5.3](https://documentation.espressif.com/esp32-wroom-32_datasheet_en.pdf)
+O volume e a qualidade sonora foram aprovados em bancada com R10 de 220 Ω. As correntes e potências acima são estimativas do modelo resistivo. [Características elétricas do ESP32-WROOM-32, seção 5.3](https://documentation.espressif.com/esp32-wroom-32_datasheet_en.pdf)
 
 ## Mecânica e montagem
 
@@ -160,4 +160,4 @@ A exportação não salva nem substitui o FCStd; os resultados ficam em `hardwar
 7. Se houver analisador lógico, medir SDA/SCL nos dois pares durante a animação. Conferir frequência, subida, ACK e intervalos entre varreduras. Para estimar FPS reais com carga, filmar a animação com taxa conhecida e contar quadros distintos no intervalo. Usar 400 kHz na apresentação se os módulos e o chicote sustentarem a comunicação. Registrar em bancada a frequência e a fluidez obtidas.
 8. Desligar para montar com apenas um OLED e repetir a jogada. Repetir com o outro. Confirmar que a tela presente e o registro USB funcionam. Para exercitar a recuperação em operação, isolar temporariamente SDA de **um** painel com uma chave preparada sem energia, mantendo alimentação e terra. Após reconectar, esperar a sondagem e conferir a repintura completa. Verificar também a correção direta de um lance, a reposição após perda de aquisição, o PGN no computador, isolamento e acesso ao fundo/USB.
 
-Para medir rejeições em uso, jogue pelo menos 20 capturas legais numa sequência anotada, alternando a ordem de retirada e o ritmo habitual dos jogadores. Conte separadamente as aceitas no primeiro Enter, as que pediram apenas conferir o destino e as que exigiram reposição integral. Inclua arraste sobre uma casa vizinha, peça derrubada e recuperada, captura com retirada rápida e correção direta de um pouso incorreto. Compare o SAN salvo com cada jogada executada. Qualquer lance diferente do executado deve ser investigado. Registre a frequência de Wire1 e repita nas duas velocidades para comparar com a experiência no firmware `6749edf`.
+Na verificação de capturas, alterne a ordem de retirada das peças e inclua um pouso rápido, um arraste e a correção de um destino. Confronte cada lance executado com a SAN registrada e anote se foi necessário esclarecer o destino.

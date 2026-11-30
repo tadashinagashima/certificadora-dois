@@ -7,6 +7,7 @@
 #include "GameAudio.h"
 #include "../../ArcadeSound.h"
 #include <esp_random.h>
+#include <esp_timer.h>
 
 SET_LOOP_TASK_STACK_SIZE(32 * 1024);
 
@@ -86,7 +87,7 @@ void respond(const std::string& line) {
     const bool ready = principal::display::setFrequency(line == "oled 100" ? 100000 : 400000);
     reply = ready ? "OK oled\n" : "ERROR OledBus\n";
   } else {
-    reply = game->command(line, millis());
+    reply = game->command(line, esp_timer_get_time() / 1000);
     if (line == "status") {
       using namespace principal::display;
       std::snprintf(info, sizeof(info), "OLED_HZ %u\nOLED 0x%02X %s\nOLED_TABULEIRO 0x%02X %s\n",
@@ -142,7 +143,7 @@ void setup() {
   enableLoopWDT();
   Serial.printf("BOOT firmware=principal protocol=%s mode=physical\n", principal::protocolVersion);
   const auto bootId = (std::uint64_t{esp_random()} << 32) | esp_random();
-  static principal::SerialGame instance(bootId);
+  static principal::SerialGame instance(bootId, esp_timer_get_time() / 1000);
   game = &instance;
   hardware.setup();
   sound.begin();

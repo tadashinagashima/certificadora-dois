@@ -45,7 +45,7 @@ Cada casa conecta `ROW → anodo 1N4148 → catodo → reed → COL`. A faixa do
 
 **R16…R23 são oito pull-ups de 47 kΩ**, um entre cada ROW e 3V3_IO; a equipe confirmou seu estoque. As linhas chegam diretamente ao MCP e ficam LOW quando a casa da coluna selecionada está ocupada. Não adicionar pull-ups de 10 kΩ em paralelo.
 
-A varredura mantém `OLATA=OLATB=0` e `GPPU=0`, libera a coluna anterior e seleciona apenas uma saída LOW; as demais ficam em alta impedância. GPA7/GPB7 são usados somente como colunas, conforme o [datasheet MCP23017, revisão D](https://ww1.microchip.com/downloads/aemDocuments/documents/APID/ProductDocuments/DataSheets/MCP23017-Data-Sheet-DS20001952.pdf). A aplicação e o diagnóstico aguardam **300 µs** antes da leitura de cada coluna. Confira a acomodação na fiação real.
+A varredura mantém `OLATA=OLATB=0`, libera a coluna anterior e seleciona uma única saída LOW. Nas colunas liberadas, o driver de saída fica desligado e o pull-up interno mantém o pino em HIGH. A aplicação e o diagnóstico configuram `GPPUA=0xBF` e `GPPUB=0x80` após cada reset. As oito linhas dos reeds continuam usando apenas os resistores externos de 47 kΩ. O firmware aguarda **300 µs** antes de ler GPIOA e GPIOB. Os dois bytes contêm também os bits das colunas, embora só os bits das linhas determinem a ocupação. GPA7 e GPB7 servem exclusivamente para selecionar colunas. [Datasheet MCP23017, revisão D](https://ww1.microchip.com/downloads/aemDocuments/documents/APID/ProductDocuments/DataSheets/MCP23017-Data-Sheet-DS20001952.pdf)
 
 ### Periféricos
 

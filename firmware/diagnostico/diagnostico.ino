@@ -29,7 +29,7 @@ void reportInitialisation() {
     return;
   }
   hardware.indicate({});
-  Serial.println("MCP23017 0x20 pronto. Colunas: uma LOW, demais high-Z; linhas ativas LOW.");
+  Serial.println("MCP23017 0x20 pronto. Colunas: uma LOW, demais com pull-up fraco; linhas ativas LOW.");
 }
 
 void printBoard() {
@@ -83,7 +83,7 @@ void toggleMeasurementColumn() {
   }
   measurementColumnHeld = true;
   haveSnapshot = false;
-  Serial.println("MEDICAO: COL_a fixa LOW; demais colunas high-Z; varredura suspensa.");
+  Serial.println("MEDICAO: COL_a fixa LOW; demais colunas com pull-up fraco; varredura suspensa.");
   Serial.println("Medir ROW_1..8 com contatos da coluna a abertos/fechados. v ou r libera.");
 }
 

@@ -37,10 +37,12 @@ class Hardware {
     digitalWrite(MCP_RESET_PIN, HIGH); // Release to the external 10k pull-up.
     delay(2);
 
-    // Reset selects BANK=0 and sequential addressing. Preload LOW with all pins high-Z.
+    // Bias released columns HIGH while the output drivers are off. Their bits
+    // are clocked out with the rows when reading GPIOA/B, even on a still board.
+    constexpr uint16_t columnPullups = static_cast<uint16_t>(~ROW_MASK);
     if (!write16(IODIR, 0xFFFF, "config") || !write16(OLAT, 0, "config") ||
         !write16(IPOL, 0, "config") || !write16(GPINTEN, 0, "config") ||
-        !write16(GPPU, 0, "config")) return false;
+        !write16(GPPU, columnPullups, "config")) return false;
     uint16_t directions, latches;
     if (!read16(IODIR, directions) || !read16(OLAT, latches)) return false;
     if (directions != 0xFFFF || latches != 0)

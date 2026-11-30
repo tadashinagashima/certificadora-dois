@@ -40,7 +40,7 @@ A cada mudança qualificada, o interpretador compara a ocupação final com a de
 
 Dois jogadores, máquina e tutoriais usam o mesmo caminho de confirmação. A máquina escolhe uma resposta entre os lances ordenados da THC. Os tutoriais fornecem uma FEN e uma sequência de movimentos físicos. O interpretador considera a sugestão ao reconhecer gestos parciais e exige a chegada física compatível e a evidência de captura. O controle aplica o lance numa cópia da posição e o registro confere o SAN, a posição resultante e o resultado antes de publicar a jogada.
 
-O computador confirma a gravação somente depois de verificar e publicar o PGN. Enquanto aguarda essa confirmação, o ESP32 conserva a partida encerrada em RAM. O [guia de firmware](firmware.md) descreve a recuperação e os comandos. O [modelo Astah](diagramas/tabuleiro-xadrez-sensorial.asta) contém os diagramas editáveis de atividades e componentes, incluindo a correção direta e a gravação por USB.
+O computador confirma a gravação somente depois de verificar e publicar o PGN. Enquanto aguarda essa confirmação, o ESP32 conserva a partida encerrada em RAM. O [guia de firmware](firmware.md) descreve a recuperação e os comandos. O [modelo Astah](diagramas/tabuleiro-xadrez-sensorial.asta) contém os diagramas editáveis de atividades e componentes, incluindo a escolha antecipada de promoção, a conferência do destino de captura e a gravação por USB. No fluxo de atividades, a espera conserva a tentativa enquanto chegam as leituras necessárias para decidir.
 
 ## Requisitos funcionais
 

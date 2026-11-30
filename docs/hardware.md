@@ -96,7 +96,15 @@ Sem filtro externo, a tensão no pino continua pulsada. A portadora e suas banda
 
 ## Mecânica e montagem
 
-A planilha `Parametros`, coluna B, controla o modelo; preservar aliases e fórmulas ao recomputar. Usa operações nativas de Part, sem complementos. Os valores abaixo são os parâmetros atuais do protótipo, sujeitos às medidas reais antes de fabricar:
+O protótipo de bancada usa o vidro de jogo sobre três camadas de papelão cortadas sob medida e coladas com cola quente. Os reeds atravessam o suporte. Sob o papelão, a fiação da matriz fica suspensa, com condutores e junções sem isolamento. Jumpers conectam a matriz à protoboard com a DevKit, o expansor e os resistores. O conjunto permanece imóvel durante o jogo. Os ímãs foram fixados com cola quente na face externa das bases. O disco saliente reduz a superfície de apoio e as peças podem tombar ao toque. O encaixe rebaixado para deixar o ímã nivelado com a base é parte do projeto planejado.
+
+Antes de deslocar o conjunto, desligue o USB. Depois do deslocamento, inspecione as junções sob o papelão e confira com multímetro a continuidade das redes e possíveis contatos entre redes independentes antes de religar. A estabilidade observada em repouso não verifica o isolamento durante o transporte.
+
+### Gabinete de MDF previsto no FreeCAD
+
+As dimensões e a lista de corte abaixo se referem ao gabinete projetado para uma futura montagem. A caixa de MDF não foi fabricada.
+
+A planilha `Parametros`, coluna B, controla o modelo; preservar aliases e fórmulas ao recomputar. Usa operações nativas de Part, sem complementos. Os valores abaixo são os parâmetros do gabinete planejado, sujeitos às medidas reais antes de fabricar:
 
 | Parâmetro / elemento | Valor |
 | --- | --- |

@@ -6,6 +6,8 @@ Projeto de Engenharia de Computação da UTFPR, Câmpus Cornélio Procópio, par
 
 [Ver os dois OLEDs com o áudio da apresentação · 16 segundos](docs/preview/sons-do-tabuleiro.mp4) · [Ouvir os efeitos e a bolha da captura](docs/firmware.md#ouvir-e-avaliar-os-efeitos)
 
+A montagem de bancada utiliza três camadas de papelão sob o vidro, com a matriz suspensa e a eletrônica em protoboard. O gabinete de MDF está disponível como projeto de fabricação no FreeCAD. [Montagem e cuidados de manuseio](docs/hardware.md#mecânica-e-montagem)
+
 ## Jogar no protótipo
 
 1. Confira a [pinagem da montagem](docs/hardware.md#indicadores-e-alto-falante) e conecte a DevKit V1 de 30 pinos por USB de dados. [Compile e grave o firmware](docs/firmware.md#compilar-e-gravar-o-esp32).

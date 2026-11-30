@@ -64,8 +64,6 @@ O [procedimento de bancada](docs/hardware.md#conferência-antes-de-fabricar-e-us
 
 ## Equipe
 
-O desenvolvimento integral do protótipo e a integração final foram realizados por Daniel Chien Chen Wang. A tabela registra a distribuição prevista no planejamento institucional.
-
 | Integrante | Atribuição prevista no planejamento |
 | --- | --- |
 | Bruno Ferreira de Lima | Testes, documentação e registro |

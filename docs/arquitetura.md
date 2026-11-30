@@ -4,7 +4,7 @@ O produto acompanha a ocupação de um tabuleiro 8×8, combina a posição legal
 
 ## Organização
 
-A figura ainda traz a pinagem da revisão anterior. Na montagem para apresentação, o áudio sai em GPIO25 e os LEDs usam GPIO18, GPIO19 e GPIO27. [Pinagem e pendências dos desenhos](hardware.md#pinagem-da-devkit-v1)
+O ESP32 comunica-se com a matriz e os OLEDs por barramentos I²C independentes. [Pinagem da DevKit](hardware.md#pinagem-da-devkit-v1)
 
 ```mermaid
 flowchart LR
@@ -12,8 +12,8 @@ flowchart LR
     X <-->|Wire 21/22| E[ESP32]
     PC[Terminal no computador] <-->|USB serial| E
     PC --> PGN[Arquivo PGN]
-    E -.->|25 / 26 / 27| S[LEDs verde, amarelo e vermelho]
-    E -->|PWM GPIO23 e 330 Ω| A[Alto-falante passivo]
+    E -.->|18 / 19 / 27| S[LEDs verde, amarelo e vermelho]
+    E -->|PWM GPIO25 e 330 Ω| A[Alto-falante passivo]
     E -.->|Wire1 32/33| O[OLED esquerdo 0x3D e direito 0x3C]
 ```
 

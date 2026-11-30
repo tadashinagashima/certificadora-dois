@@ -26,7 +26,7 @@ A1 usa identificadores **L1…L15 e R1…R15**, definidos neste projeto de cima 
 
 GPIO23/R1 e GPIO26/L9 estão disponíveis.
 
-**Sincronização dos desenhos.** Na rodada final, atualizar as redes dos LEDs e do alto-falante no KiCad e no seu verificador, a identificação do transdutor no FreeCAD, o modelo Astah e os diagramas e exportações correspondentes. Até lá, use a tabela acima para a montagem. A revisão anterior que também usava GPIO25 representava um estágio analógico com TLV9061 e capacitores. Restaurá-la indicaria componentes ausentes na placa.
+O esquema KiCad identifica a rede digital do transdutor como `SPEAKER_PWM`. O modelo mecânico identifica as ligações dos indicadores e da cápsula na propriedade `Ligacao`.
 
 A UART0 atende a comunicação pelo conversor USB da DevKit. A referência no firmware está em [board_config.h](../firmware/board_config.h).
 
@@ -131,7 +131,7 @@ KiCad: editar as folhas nativas, manter a biblioteca `Sensory.kicad_sym` e execu
 python hardware/eletronica/exportar.py --kicad-cli 'C:\Program Files\KiCad\10.0\bin\kicad-cli.exe'
 ```
 
-Executa ERC, confere alimentação, matriz e pinagem contra `board_config.h`; exporta PDF, BOM CSV e netlist XML em `hardware/eletronica/build/`. Não modifica o esquema. A conferência das redes de LEDs e áudio voltará a corresponder à tabela depois da sincronização dos desenhos. Os símbolos locais seguem [LICENSE.KICAD](../hardware/eletronica/LICENSE.KICAD), com a exceção upstream para projetos eletrônicos.
+Executa ERC, confere alimentação, matriz e pinagem contra `board_config.h`; exporta PDF, BOM CSV e netlist XML em `hardware/eletronica/build/`. Não modifica o esquema. Os símbolos locais seguem [LICENSE.KICAD](../hardware/eletronica/LICENSE.KICAD), com a exceção upstream para projetos eletrônicos.
 
 FreeCAD: editar a planilha e as operações, recomputar e salvar o FCStd. Para conferir sólidos/coordenadas, exportar STEP e lista de corte a partir do documento atual (FreeCAD 1.1+):
 

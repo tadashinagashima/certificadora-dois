@@ -75,7 +75,7 @@ source=doc.find("./components/comp[@ref='A1']/libsource")
 part=doc.find(f"./libparts/libpart[@lib='{source.get('lib')}'][@part='{source.get('part')}']")
 actual_header={p.get('num'):p.get('name') for p in part.findall('./pins/pin')}
 assert len(part.findall('./pins/pin'))==30 and actual_header==expected_header,('DevKit 30-pin header',actual_header)
-connections={'L6':'OLED_SDA','L7':'OLED_SCL','L8':'LED_GREEN','L9':'LED_YELLOW','L10':'LED_RED','R1':'SPEAKER_PWM','L11':'MCP_RESET','L14':'GND','R2':'I2C_SCL','R5':'I2C_SDA','R14':'GND','R15':'3V3_IO'}
+connections={'L6':'OLED_SDA','L7':'OLED_SCL','R7':'LED_GREEN','R6':'LED_YELLOW','L10':'LED_RED','L8':'SPEAKER_PWM','L11':'MCP_RESET','L14':'GND','R2':'I2C_SCL','R5':'I2C_SDA','R14':'GND','R15':'3V3_IO'}
 for p,n in connections.items():expected('A1',p,n)
 for p in expected_header.keys()-connections.keys():
     assert nets[pins['A1',p]]=={('A1',p)} and 'no_connect' in pin_types['A1',p],('unused DevKit pin must be NC',p)
